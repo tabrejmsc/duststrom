@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saudi Dust Storm Predictor · Google Maps 3D</title>
+<!--
+  Google Maps edition of the dust storm predictor.
+  Open it straight from disk, or from a local web server (recommended for API-key referrer rules):
+      cd site && python -m http.server 8000      ->  http://localhost:8000/google-maps-3d.html
+  You need a Google Maps Platform API key (Maps JavaScript API enabled, billing on).
+  For tilted 3D columns, also create a Map ID with the "Vector" map type in Google Cloud Console.
+-->
+<style>
+  :root { --ink: #0b0b0b; --ink2: #52514e; --line: rgba(11,11,11,.12); --bg: #f9f9f7; --card: #fcfcfb; --accent: #2a78d6; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  #map { position: absolute; inset: 0; }
+  .panel { position: absolute; top: 12px; left: 12px; z-index: 2; width: min(360px, calc(100% - 24px)); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.15); font-size: 14px; max-height: calc(100% - 24px); overflow: auto; }
+  .panel h1 { font-size: 16px; margin: 0 0 4px; }
+  .panel p { margin: 4px 0 10px; color: var(--ink2); font-size: 12.5px; }
+  label { display: block; font-size: 12px; color: var(--ink2); margin: 8px 0 3px; font-weight: 500; }
+  input, select { width: 100%; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  input[type=range] { padding: 0; accent-color: var(--accent); }
+  button { margin-top: 10px; font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; width: 100%; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 12px; color: var(--ink2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .msg { font-size: 12.5px; margin-top: 8px; color: #b42318; }
+  .ok { color: var(--ink2); }
+  #controls[hidden], #setup[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h1>Dust storm risk · Google Maps 3D</h1>
+  <p>3D columns over Google Maps for 9 Saudi cities. Height and colour show dust-storm risk.</p>
+  <div id="setup">
+    <label for="key">Google Maps API key</label>
+    <input id="key" type="password" autocomplete="off" placeholder="AIza...">
+    <label for="mapId">Map ID (vector, for 3D tilt) · optional</label>
+    <input id="mapId" type="text" autocomplete="off" placeholder="e.g. 8e0a97af9386fef">
+    <button id="go" type="button">Load Google Maps</button>
+    <p class="ok" style="margin-top:8px">The key is kept only in this browser (localStorage).</p>
+  </div>
+  <div id="controls" hidden>
+    <div class="row">
+      <div><label for="mapType">Map type</label>
+        <select id="mapType"><option value="roadmap">Roadmap (3D tilt)</option><option value="terrain">Terrain</option><option value="hybrid">Satellite + labels</option></select></div>
+      <div><label for="month">Month</label><select id="month"></select></div>
+    </div>
+    <label for="metric">Column shows</label>
+    <select id="metric">
+      <option value="freq">Share of dust-storm days in that month (sample)</option>
+      <option value="model">Model risk for the forecast below</option>
+      <option value="nasa" id="optNasa" disabled>NASA MODIS dust-storm frequency, DOD &gt; 1 (load data/fds.js)</option>
+    </select>
+    <div id="fc">
+      <label for="wind">Forecast max wind: <b id="windV"></b></label>
+      <input id="wind" type="range" min="2" max="20" step="0.5" value="11">
+      <label for="soil">Soil wetness: <b id="soilV"></b></label>
+      <input id="soil" type="range" min="0.03" max="0.5" step="0.01" value="0.09">
+      <p>Other inputs use each city's typical values for the month.</p>
+    </div>
+    <div class="legend" id="legend"></div>
+    <button id="reset" type="button" style="background:#52514e">Change API key</button>
+  </div>
+  <div class="msg" id="msg" role="status"></div>
+</div>
+
+<script src="data/model.js"></script>
+<script src="data/fds.js" onerror="this.remove()"></script>
+<script src="core.js"></script>
+<script src="https://unpkg.com/deck.gl@^9.1.0/dist.min.js"></script>
+<script>
+"use strict";
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const BIN_EDGES = [0.02, 0.05, 0.10, 0.20, 0.30];
+const BIN_COLORS = [[195,194,183],[233,161,90],[217,129,46],[187,100,25],[146,76,18],[104,52,16]];
+const BIN_LABELS = ["<2%","2–5%","5–10%","10–20%","20–30%","≥30%"];
+const RISK = [{min:0, c:[12,163,12], l:"Low"}, {min:.2, c:[250,178,25], l:"Moderate"}, {min:.4, c:[236,131,90], l:"High"}, {min:.65, c:[208,59,59], l:"Severe"}];
+const $ = (id) => document.getElementById(id);
+let model = null, map = null, overlay = null;
+
+const binOf = (f) => BIN_EDGES.filter((t) => f >= t).length;
+const riskOf = (p) => RISK.filter((r) => p >= r.min).pop();
+const pct = (v) => Math.round(v * 100) + "%";
+function nasaThr() {
+  const f = window.DUST_FDS, t = model && model.sample_tuned_to && model.sample_tuned_to.threshold;
+  return f.thresholds.includes(t) ? t : f.thresholds.includes("1") ? "1" : f.thresholds.slice(-1)[0];
+}
+
+function msg(t, ok) { $("msg").textContent = t || ""; $("msg").className = "msg" + (ok ? " ok" : ""); }
+
+async function loadModel() {
+  if (window.DUST_MODEL) { model = window.DUST_MODEL; return; }
+  const r = await fetch("data/model.json");
+  if (!r.ok) throw new Error("Couldn't load data/model.json. Serve this folder with a local web server (python -m http.server).");
+  model = await r.json();
+}
+
+function cityRows() {
+  const mo = +$("month").value, metric = $("metric").value;
+  const w = +$("wind").value, g = +$("soil").value;
+  const year = new Date().getFullYear();
+  const date = `${year}-${String(mo).padStart(2, "0")}-15`;
+  return model.locations.map((loc) => {
+    const c = model.climatology[loc.name][mo];
+    const f = c.dust_freq;
+    let p = null, nasa = null;
+    if (window.DUST_FDS) {
+      const row = DustCore.fdsCity(window.DUST_FDS, loc.name, nasaThr(), 1);
+      nasa = row && row[mo - 1] != null ? row[mo - 1] / 100 : null;
+    }
+    if (metric === "model") {
+      const inp = { WS10M_MAX: w, WS10M: w * 0.6, WS10M_MAX_LAG1: c.WS10M_MAX_LAG1, WD10M: c.WD10M, T2M_MAX: c.T2M_MAX, RH2M: c.RH2M,
+                    PS_CHG: c.PS_CHG, PRECIP_3D: c.PRECIP_3D, GWETTOP: g, AOD_LAG1: c.AOD_LAG1 != null ? c.AOD_LAG1 : (model.aod_typical || 0.37),
+                    date, lat: loc.lat, lon: loc.lon };
+      p = DustCore.predict(model.models.gradient_boosting, DustCore.featureVector(inp, model.features));
+    }
+    return { name: loc.name, region: loc.region, lon: loc.lon, lat: loc.lat, f: metric === "nasa" ? (nasa || 0) : f, p, nasa, perYear: loc.dust_days_per_year };
+  });
+}
+
+function render() {
+  if (!overlay) return;
+  const metric = $("metric").value;
+  $("fc").style.display = metric === "model" ? "" : "none";
+  $("windV").textContent = $("wind").value + " m/s";
+  $("soilV").textContent = (+$("soil").value).toFixed(2);
+  const rows = cityRows();
+  const value = (d) => (metric === "model" ? d.p : d.f);
+  const color = (d) => (metric === "model" ? riskOf(d.p).c : BIN_COLORS[binOf(d.f)]);
+  const height = (d) => 15000 + value(d) * (metric === "model" ? 260000 : 650000); // metres
+  const trig = [metric, $("month").value, $("wind").value, $("soil").value];
+  overlay.setProps({
+    layers: [
+      new deck.ColumnLayer({
+        id: "cities", data: rows, diskResolution: 24, radius: 28000, extruded: true, pickable: true, autoHighlight: true,
+        highlightColor: [255, 255, 255, 90], getPosition: (d) => [d.lon, d.lat], getElevation: height, getFillColor: color,
+        getLineColor: [255, 255, 255], updateTriggers: { getElevation: trig, getFillColor: trig },
+        transitions: { getElevation: 600 },
+      }),
+      new deck.TextLayer({
+        id: "labels", data: rows, getPosition: (d) => [d.lon, d.lat, height(d) + 12000],
+        getText: (d) => `${d.name} ${pct(value(d))}`, getSize: 14, getColor: [11, 11, 11], getTextAnchor: "middle",
+        getAlignmentBaseline: "bottom", background: true, getBackgroundColor: [252, 252, 251, 235], backgroundPadding: [6, 3],
+        fontFamily: "system-ui, -apple-system, Segoe UI, sans-serif", updateTriggers: { getPosition: trig, getText: trig },
+      }),
+    ],
+  });
+  const lg = $("legend"); lg.textContent = "";
+  const items = metric === "model" ? RISK.map((r) => [r.c, `${r.l} (${pct(r.min)}+)`]) : BIN_COLORS.map((c, i) => [c, BIN_LABELS[i]]);
+  for (const [c, t] of items) { const s = document.createElement("span"); const i = document.createElement("i"); i.style.background = `rgb(${c.join(",")})`; s.append(i, t); lg.append(s); }
+}
+
+function tooltip({ object }) {
+  if (!object) return null;
+  const mo = MONTHS[+$("month").value - 1];
+  const src = $("metric").value === "nasa" ? `NASA MODIS, DOD > ${nasaThr()}, 2003–2022` : "sample";
+  const lines = [`<b>${object.name}</b> · ${object.region}`, `${pct(object.f)} of ${mo} days were dust-storm days (${src})`];
+  if (object.nasa != null && $("metric").value !== "nasa") lines.push(`NASA MODIS: ${pct(object.nasa)} of ${mo} days with DOD > ${nasaThr()}`);
+  if (object.p != null) lines.splice(1, 0, `Model risk: <b>${pct(object.p)}</b> (${riskOf(object.p).l})`);
+  return { html: lines.join("<br>"), style: { background: "#fcfcfb", color: "#0b0b0b", border: "1px solid rgba(11,11,11,.12)", borderRadius: "8px", fontSize: "12.5px", padding: "8px 10px" } };
+}
+
+window.initMap = function () {
+  const mapId = localStorage.getItem("gm_mapId") || undefined;
+  map = new google.maps.Map($("map"), {
+    center: { lat: 24.2, lng: 45.2 }, zoom: 5.6, mapId, tilt: mapId ? 50 : 0, heading: 0,
+    mapTypeId: $("mapType").value, gestureHandling: "greedy", mapTypeControl: false, streetViewControl: false,
+  });
+  overlay = new deck.GoogleMapsOverlay({ interleaved: !!mapId, getTooltip: tooltip });
+  overlay.setMap(map);
+  $("setup").hidden = true; $("controls").hidden = false;
+  msg(mapId ? "Tip: hold Shift (or Ctrl) and drag to tilt and rotate the map." : "No Map ID, so the map stays flat (top-down). Add a vector Map ID to tilt into 3D.", true);
+  render();
+};
+window.gm_authFailure = () => msg("Google rejected the API key. Check that Maps JavaScript API is enabled and billing is on.");
+
+function loadGoogle(key) {
+  const s = document.createElement("script");
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&callback=initMap`;
+  s.async = true;
+  s.onerror = () => msg("Couldn't load Google Maps. Check your connection and API key.");
+  document.head.append(s);
+}
+
+(async function boot() {
+  for (let m = 1; m <= 12; m++) { const o = document.createElement("option"); o.value = m; o.textContent = MONTHS[m - 1]; $("month").append(o); }
+  if (window.DUST_FDS) { $("optNasa").disabled = false; $("metric").value = "nasa"; }
+  $("month").value = String(new Date().getMonth() + 1);
+  ["month", "metric", "wind", "soil"].forEach((id) => $(id).addEventListener("input", render));
+  $("mapType").addEventListener("change", () => map && map.setMapTypeId($("mapType").value));
+  $("reset").addEventListener("click", () => { localStorage.removeItem("gm_key"); localStorage.removeItem("gm_mapId"); location.reload(); });
+  try { await loadModel(); } catch (e) { msg(e.message); return; }
+  if (window.DUST_FDS) $("optNasa").textContent = `NASA MODIS dust-storm frequency, DOD > ${nasaThr()} (2003–2022)`;
+  if (typeof deck === "undefined") { msg("Couldn't load deck.gl from unpkg.com. Check your connection."); return; }
+  const saved = localStorage.getItem("gm_key");
+  $("go").addEventListener("click", () => {
+    const k = $("key").value.trim();
+    if (!k) return msg("Paste your Google Maps API key first.");
+    localStorage.setItem("gm_key", k);
+    const id = $("mapId").value.trim();
+    if (id) localStorage.setItem("gm_mapId", id); else localStorage.removeItem("gm_mapId");
+    msg("Loading Google Maps…", true);
+    loadGoogle(k);
+  });
+  if (saved) { msg("Loading Google Maps…", true); loadGoogle(saved); }
+})();
+</script>
+</body>
+</html>

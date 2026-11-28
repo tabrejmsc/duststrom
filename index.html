@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saudi Arabia Dust Storm Predictor</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --surface-2: #f3f2ee;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --accent: #2a78d6;
+  --accent-wash: rgba(42,120,214,0.10);
+  --series-aod: #eb6834;
+  --series-prob: #2a78d6;
+  --div-up: #e34948;
+  --div-down: #2a78d6;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --bin-0: #efeee9; --bin-0-dot: #c3c2b7;
+  --bin-1: #e9a15a; --bin-2: #d9812e; --bin-3: #bb6419; --bin-4: #924c12; --bin-5: #683410;
+  --banner-bg: #fff6e8; --banner-border: #f1d3a6;
+  --shadow: 0 1px 2px rgba(11,11,11,0.04), 0 4px 16px rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface-1: #1a1a19; --surface-2: #232321;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --accent: #3987e5; --accent-wash: rgba(57,135,229,0.16);
+    --series-aod: #d95926; --series-prob: #3987e5; --div-up: #e66767; --div-down: #3987e5;
+    --bin-0: #2a2a28; --bin-0-dot: #52514e;
+    --bin-1: #8f4c14; --bin-2: #b0611b; --bin-3: #cf7a2b; --bin-4: #e69a4c; --bin-5: #f4bd7e;
+    --banner-bg: #2a2117; --banner-border: #5a4020;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface-1: #1a1a19; --surface-2: #232321;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --accent: #3987e5; --accent-wash: rgba(57,135,229,0.16);
+  --series-aod: #d95926; --series-prob: #3987e5; --div-up: #e66767; --div-down: #3987e5;
+  --bin-0: #2a2a28; --bin-0-dot: #52514e;
+  --bin-1: #8f4c14; --bin-2: #b0611b; --bin-3: #cf7a2b; --bin-4: #e69a4c; --bin-5: #f4bd7e;
+  --banner-bg: #2a2117; --banner-border: #5a4020;
+  --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; line-height: 1.45; }
+a { color: var(--accent); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 20px 20px 48px; }
+header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.brand { display: flex; gap: 12px; align-items: center; }
+.brand svg { flex: none; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--text-secondary); margin: 2px 0 0; font-size: 14px; }
+.theme-btn { background: none; border: 1px solid var(--border); color: var(--text-secondary); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+.banner { background: var(--banner-bg); border: 1px solid var(--banner-border); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; color: var(--text-primary); margin-bottom: 14px; display: flex; gap: 10px; align-items: flex-start; }
+.banner b { font-weight: 600; }
+nav.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin-bottom: 18px; overflow-x: auto; }
+nav.tabs a { text-decoration: none; color: var(--text-secondary); padding: 10px 14px; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500; }
+nav.tabs a[aria-current="page"] { color: var(--text-primary); border-bottom-color: var(--accent); }
+nav.tabs a:hover { color: var(--text-primary); }
+.view { display: none; }
+.view.on { display: block; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 16px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label, .lbl { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+select, input[type="date"], input[type="text"] { font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); min-width: 150px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: var(--shadow); }
+.card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+.card .note { font-size: 12.5px; color: var(--text-secondary); margin: 0 0 10px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+.grid-eq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid2b { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 16px; align-items: start; }
+.stack { display: grid; gap: 16px; }
+@media (max-width: 900px) { .grid2, .grid-eq, .grid2b { grid-template-columns: minmax(0, 1fr); } }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.tile .k { font-size: 12.5px; color: var(--text-secondary); }
+.tile .v { font-size: 24px; font-weight: 600; margin-top: 2px; }
+.tile .d { font-size: 12px; color: var(--text-muted); }
+/* result */
+.result-top { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.hero { font-size: 56px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; }
+.badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px 4px 6px; font-weight: 600; font-size: 13.5px; border: 1px solid var(--border); background: var(--surface-2); }
+.meter { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 12px 0 4px; position: relative; }
+.meter > span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; }
+.meter .thr { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-primary); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px 16px; font-size: 13px; color: var(--text-secondary); margin-top: 10px; }
+.facts b { color: var(--text-primary); font-weight: 600; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.btn { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); cursor: pointer; }
+.btn:hover { background: var(--accent-wash); }
+.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 18px; margin-top: 8px; }
+.sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.sl label { font-size: 13px; color: var(--text-secondary); }
+.sl output { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sl input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.sl .typ { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-muted); margin-top: -2px; }
+/* charts */
+.chart-host { position: relative; width: 100%; }
+svg.chart { display: block; overflow: visible; }
+svg.chart:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.grid-line { stroke: var(--grid); stroke-width: 1; }
+.axis-line { stroke: var(--axis); stroke-width: 1; }
+.tick { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ref { stroke: var(--text-secondary); stroke-width: 1; }
+.reflabel { fill: var(--text-secondary); font-size: 11px; }
+.cat-label { fill: var(--text-secondary); font-size: 12px; }
+.val-label { fill: var(--text-secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.cross { stroke: var(--text-muted); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); min-width: 150px; z-index: 5; display: none; }
+.tip .th { color: var(--text-secondary); margin-bottom: 4px; font-size: 12px; }
+.tip .row { display: flex; align-items: center; gap: 8px; }
+.tip .row strong { font-variant-numeric: tabular-nums; }
+.tip .row span { color: var(--text-secondary); }
+.key-line { width: 14px; height: 2px; border-radius: 2px; flex: none; }
+.key-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--text-secondary); margin: 2px 0 8px; align-items: center; }
+.legend .it { display: inline-flex; align-items: center; gap: 6px; }
+.legend .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.hover-mark { cursor: pointer; }
+.hover-mark:hover, .hover-mark:focus { filter: brightness(1.08); outline: none; }
+.map-city { cursor: pointer; }
+.map-city:focus { outline: none; }
+.map-city:focus .ring-focus { stroke: var(--accent) !important; }
+details.tbl { margin-top: 8px; font-size: 13px; }
+details.tbl summary { cursor: pointer; color: var(--text-secondary); }
+table.data { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+table.data th, table.data td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+table.data th:first-child, table.data td:first-child { text-align: left; }
+table.data th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+table.data tr.best td { font-weight: 600; }
+.cm { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; font-size: 13px; max-width: 420px; }
+.cm div { padding: 10px; border-radius: 6px; text-align: center; }
+.cm .h { color: var(--text-secondary); font-size: 12px; background: none; }
+.cm .c { background: var(--surface-2); }
+.cm .c b { display: block; font-size: 20px; }
+.cm .c.hit { background: var(--accent-wash); }
+code, .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.code { display: block; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; word-break: break-all; white-space: pre-wrap; user-select: all; }
+.drop { display: block; cursor: pointer; border: 1.5px dashed var(--axis); border-radius: 12px; padding: 22px; text-align: center; color: var(--text-secondary); background: var(--surface-2); }
+.drop.over { border-color: var(--accent); background: var(--accent-wash); }
+.err { color: var(--critical); font-size: 13px; }
+.ok { color: var(--text-secondary); font-size: 13px; }
+.muted { color: var(--text-muted); }
+.small { font-size: 12.5px; }
+ul.tight { margin: 6px 0; padding-left: 18px; }
+ul.tight li { margin: 2px 0; }
+.pill { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); }
+.hidden { display: none !important; }
+.v3d { position: relative; }
+.v3d-canvas { display: block; width: 100%; touch-action: none; cursor: grab; border-radius: 10px; }
+.v3d-canvas:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v3d-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 10px; }
+.v3d-ctl { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
+.v3d-ctl button { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; font-size: 15px; line-height: 1; padding: 0; }
+.v3d-ctl button:hover { background: var(--surface-2); }
+.v3d-hint { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: var(--text-muted); pointer-events: none; }
+.v3d-label { position: absolute; left: 0; top: 0; translate: -50% -50%; white-space: nowrap; pointer-events: none; font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.v3d-label.right { translate: -100% -50%; }
+.v3d-label.left { translate: 0 -50%; }
+.v3d-label.axis { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+.v3d-label.city { translate: -50% -135%; background: var(--surface-1); color: var(--text-primary); padding: 1px 7px; border-radius: 6px; border: 1px solid var(--border); font-size: 12px; opacity: 0.94; }
+.v3d-label.city.sel { font-weight: 650; opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
+.v3d-label.geo { color: rgba(255,255,255,0.92); font-style: italic; letter-spacing: 0.05em; text-shadow: 0 1px 3px rgba(0,0,0,0.7); font-size: 12px; }
+.v3d-label.cur { translate: -50% -170%; background: var(--surface-1); color: var(--text-primary); padding: 1px 7px; border-radius: 6px; border: 1px solid var(--border); font-weight: 600; font-size: 12px; }
+.map3d .v3d-canvas { background: linear-gradient(180deg, #bcd7ee 0%, #e9eef2 55%, #efe7da 100%); }
+:root[data-theme="dark"] .map3d .v3d-canvas { background: linear-gradient(180deg, #0c1622 0%, #18202a 60%, #1d1b18 100%); }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .map3d .v3d-canvas { background: linear-gradient(180deg, #0c1622 0%, #18202a 60%, #1d1b18 100%); } }
+.glinks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; margin-top: 8px; }
+.glinks a { text-decoration: none; }
+.glinks a:hover { text-decoration: underline; }
+body:not(.has-fds) .fds-only { display: none !important; }
+body.has-fds .no-fds-only { display: none !important; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); cursor: pointer; padding-bottom: 7px; }
+.chk input { accent-color: var(--accent); width: 15px; height: 15px; }
+.banner.info { background: var(--accent-wash); border-color: rgba(42,120,214,0.3); }
+footer { margin-top: 28px; font-size: 12.5px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="10" style="fill: var(--bin-2)"/>
+        <path d="M8 15c6-3 12 3 18 0s6-1 6-1M8 21c5-2 9 2 15 0s9-1 9-1M8 27c4-2 8 2 13 0" style="fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round"/>
+      </svg>
+      <div>
+        <h1>Saudi Arabia Dust Storm Predictor</h1>
+        <p class="sub">Daily dust-storm risk from NASA POWER (MERRA-2) weather features · 9 cities</p>
+      </div>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">Toggle dark mode</button>
+  </header>
+
+  <div class="banner" id="simBanner">
+    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="10" cy="10" r="9" style="fill:var(--warning)"/><rect x="9" y="5" width="2" height="7" rx="1" fill="#0b0b0b"/><circle cx="10" cy="14.5" r="1.2" fill="#0b0b0b"/></svg>
+    <div><b>The bundled sample is simulated.</b> NASA's servers couldn't be reached when this app was built, so the included data mimics NASA POWER's columns, units and Saudi seasons but isn't observed data. To score and retrain on real observations, load real NASA POWER files on the <a href="#your-data">Your NASA data</a> tab.</div>
+  </div>
+
+  <div class="banner info" id="fdsBanner">
+    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="10" cy="10" r="9" style="fill:var(--accent)"/><rect x="9" y="8.5" width="2" height="6.5" rx="1" fill="#fff"/><circle cx="10" cy="5.6" r="1.2" fill="#fff"/></svg>
+    <div id="fdsBannerText"></div>
+  </div>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#predict" data-view="predict">Predict</a>
+    <a href="#explore" data-view="explore">Explore data</a>
+    <a href="#model" data-view="model">Model performance</a>
+    <a href="#your-data" data-view="your-data">Your NASA data</a>
+  </nav>
+
+  <!-- PREDICT -->
+  <section class="view" id="view-predict">
+    <div class="filters">
+      <div class="field"><label for="pCity">City</label><select id="pCity"></select></div>
+      <div class="field"><label for="pDate">Date</label><input type="date" id="pDate"></div>
+      <div class="field"><label for="pModel">Model</label><select id="pModel"></select></div>
+      <div class="field fds-only"><label for="pThr">Dust intensity (NASA MODIS)</label><select id="pThr" class="fdsThr"></select></div>
+      <div class="field fds-only"><label for="pFlag">MODIS quality flag</label><select id="pFlag" class="fdsFlag"><option value="1">1 · over dust sources (recommended)</option><option value="3">3 · strict screening</option></select></div>
+      <label class="chk fds-only"><input type="checkbox" id="pCal" checked> Calibrate risk to NASA's 2003–2022 climatology</label>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+        <h2 id="mapTitle">Dust-storm days by city</h2>
+        <p class="note" id="mapNote"></p>
+        <div class="chart-host map3d" id="map3dHost"></div>
+        <div class="chart-host hidden" id="mapHost"></div>
+        <div class="legend" id="mapLegend" style="margin-top:8px"></div>
+        <label class="chk fds-only" style="padding-bottom:0"><input type="checkbox" id="mapLayer" checked> Drape NASA MODIS dust-storm frequency over the terrain (quality flag 1)</label>
+        <div class="glinks" id="gLinks"></div>
+        <p class="small muted" style="margin:6px 0 0">3D relief is modelled from the main landforms (mountains, sand seas, lava fields, coasts) with 15× vertical exaggeration. It's approximate, not survey elevation data. Column height shows each city's share of dust-storm days this month. The dust plume follows your wind inputs and grows with the predicted risk. Click a column to select a city.</p>
+    </div>
+    <div class="grid2b">
+        <div class="card" id="resultCard">
+          <div class="result-top">
+            <div>
+              <div class="lbl" id="resLbl">Dust-storm probability</div>
+              <div class="hero" id="resPct">–</div>
+            </div>
+            <div>
+              <div id="resBadge"></div>
+              <div class="small" id="resAlert" style="margin-top:6px;color:var(--text-secondary)"></div>
+            </div>
+          </div>
+          <div class="meter" id="resMeter" aria-hidden="true"><span></span><i class="thr"></i></div>
+          <div class="facts" id="resFacts"></div>
+          <div class="presets" role="group" aria-label="Scenario presets">
+            <button class="btn" data-preset="typical" type="button">Typical day</button>
+            <button class="btn" data-preset="shamal" type="button">Strong Shamal wind</button>
+            <button class="btn" data-preset="front" type="button">Frontal dust storm</button>
+            <button class="btn" data-preset="rain" type="button">Windy after rain</button>
+            <button class="btn" data-preset="hazy" type="button">Dusty yesterday</button>
+          </div>
+          <p class="note" style="margin:0">Set these from a weather forecast for the day you want to predict. "Typical" values are the city's median for that month.</p>
+          <div class="sliders" id="sliders"></div>
+        </div>
+        <div class="stack">
+        <div class="card">
+          <h2>What's driving this prediction</h2>
+          <p class="note">How many percentage points each input adds to or removes from the risk, compared with a typical day for this city and month (Shapley values).</p>
+          <p class="small" id="driversNote" style="margin:0 0 6px;color:var(--text-primary)"></p>
+          <div class="legend"><span class="it"><span class="sw" style="background:var(--div-up)"></span>Raises risk</span><span class="it"><span class="sw" style="background:var(--div-down)"></span>Lowers risk</span></div>
+          <div class="chart-host" id="driversHost"></div>
+        </div>
+          <div class="card">
+        <h2>Risk landscape (3D)</h2>
+        <p class="note" id="surfNote">How the model's probability changes with max wind and soil wetness while your other inputs stay as set. The marker is your current scenario.</p>
+        <div class="legend" id="surfLegend"></div>
+        <div class="chart-host" id="surfHost"></div>
+      </div>
+        </div>
+    </div>
+  </section>
+
+  <!-- EXPLORE -->
+  <section class="view" id="view-explore">
+    <div class="filters">
+      <div class="field"><label for="eCity">City</label><select id="eCity"></select></div>
+      <div class="field"><label for="eYear">Year</label><select id="eYear"></select></div>
+      <div class="field fds-only"><label for="eThr">Dust intensity (NASA MODIS)</label><select id="eThr" class="fdsThr"></select></div>
+      <div class="field fds-only"><label for="eFlag">MODIS quality flag</label><select id="eFlag" class="fdsFlag"><option value="1">1 · over dust sources (recommended)</option><option value="3">3 · strict screening</option></select></div>
+    </div>
+    <div class="tiles" id="eTiles"></div>
+    <div class="stack">
+      <div class="card">
+        <h2>Aerosol optical depth (AOD at 550 nm)</h2>
+        <p class="note">NASA POWER's daily aerosol optical depth at 550 nm (AOD_55): how much dust and haze is in the air. Days at or above 1.0 count as dust-storm days.</p>
+        <div class="chart-host" id="aodHost"></div>
+      </div>
+      <div class="card fds-only">
+        <h2 id="profTitle">Dust intensity profile (3D)</h2>
+        <p class="note" id="profNote">NASA MODIS Deep Blue, 2003–2022: the share of days each month when dust optical depth (DOD) passed each intensity level. Light dust is common; strong storms are rarer.</p>
+        <div class="legend" id="profLegend"></div>
+        <div class="chart-host" id="profHost"></div>
+        <details class="tbl"><summary>View as table</summary><div id="profTable"></div></details>
+      </div>
+      <div class="grid-eq">
+        <div class="card">
+          <h2 id="scatTitle">Wind, humidity and dust (3D)</h2>
+          <p class="note" id="scatNote">Every day for this city. Dust storms (orange) sit above the threshold plane; strong winds and dry air make them more likely.</p>
+          <div class="legend"><span class="it"><span class="key-dot" style="background:var(--series-prob)"></span>No dust storm</span><span class="it"><span class="key-dot" style="background:var(--series-aod)"></span>Dust-storm day (AOD ≥ 1)</span></div>
+          <div class="chart-host" id="scatHost"></div>
+        </div>
+        <div class="card">
+          <h2 id="ribTitle">Every city through the year (3D)</h2>
+          <p class="note">Daily AOD for all nine cities. Darker stretches cross the dust-storm threshold.</p>
+          <div class="legend"><span class="it"><span class="sw" style="background:var(--bin-1)"></span>Below threshold</span><span class="it"><span class="sw" style="background:var(--bin-4)"></span>Dust storm (AOD ≥ 1)</span></div>
+          <div class="chart-host" id="ribHost"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Model dust-storm probability</h2>
+        <p class="note" id="probNote"></p>
+        <div class="legend"><span class="it"><span class="key-line" style="background:var(--series-prob)"></span>Model probability</span><span class="it"><span class="key-dot" style="background:var(--series-aod)"></span>Observed dust-storm day (AOD ≥ 1)</span></div>
+        <div class="chart-host" id="probHost"></div>
+      </div>
+      <div class="card">
+        <h2>When and where dust storms happen (3D)</h2>
+        <p class="note" id="heatNote">Share of days that were dust-storm days, by city and month, across all sample years. Drag to rotate.</p>
+        <div class="legend" id="heatLegend"></div>
+        <div class="chart-host" id="bars3dHost"></div>
+        <div class="chart-host hidden" id="heatHost"></div>
+        <details class="tbl"><summary>View as table</summary><div id="heatTable"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODEL -->
+  <section class="view" id="view-model">
+    <p class="note" id="mSplit" style="margin-top:0"></p>
+    <div class="tiles" id="mTiles"></div>
+    <div class="grid-eq">
+      <div class="card">
+        <h2>Model comparison</h2>
+        <p class="note" id="cmpNote"></p>
+        <div id="cmpTable"></div>
+      </div>
+      <div class="card">
+        <h2>Confusion matrix: gradient boosting</h2>
+        <p class="note" id="cmNote"></p>
+        <div class="cm" id="cmGrid"></div>
+      </div>
+      <div class="card">
+        <h2>Which features matter (3D)</h2>
+        <p class="note">How much the test ROC AUC drops when each feature is shuffled (permutation importance).</p>
+        <div class="chart-host" id="impHost"></div>
+        <details class="tbl"><summary>View as table</summary><div id="impTable"></div></details>
+      </div>
+      <div class="card">
+        <h2>ROC curve: gradient boosting</h2>
+        <p class="note" id="rocNote"></p>
+        <div class="chart-host" id="rocHost"></div>
+      </div>
+    </div>
+    <div class="card fds-only" style="margin-top:16px">
+      <h2>Training data vs NASA MODIS dust-storm frequency</h2>
+      <p class="note" id="cmpModisNote"></p>
+      <div id="cmpModis"></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>How it works</h2>
+      <div class="small" id="howItWorks" style="color:var(--text-secondary)"></div>
+    </div>
+  </section>
+
+  <!-- YOUR DATA -->
+  <section class="view" id="view-your-data">
+    <div class="grid-eq">
+      <div class="card">
+        <h2>1 · Get real NASA POWER data</h2>
+        <p class="note">Pick a city and dates, then open the link to download a CSV from NASA's API. You can also use the <a href="https://power.larc.nasa.gov/data-access-viewer/">NASA POWER Data Access Viewer</a> (Daily, Point) and tick the same parameters.</p>
+        <div class="filters" style="margin-bottom:10px">
+          <div class="field"><label for="uCity">City</label><select id="uCity"></select></div>
+          <div class="field"><label for="uStart">Start</label><input type="date" id="uStart" value="2024-01-01"></div>
+          <div class="field"><label for="uEnd">End</label><input type="date" id="uEnd" value="2024-12-31"></div>
+        </div>
+        <span class="code" id="apiUrl"></span>
+        <div class="presets">
+          <a class="btn primary" id="apiOpen" href="#" style="text-decoration:none">Download CSV from NASA</a>
+          <button class="btn" id="apiCopy" type="button">Copy link</button>
+          <span class="small muted" id="copyMsg" aria-live="polite"></span>
+        </div>
+        <p class="small muted" style="margin:0">If NASA rejects <code>AOD_55</code>, remove it from the link. You can still score the days, but you'll need AOD values to measure accuracy or retrain.</p>
+      </div>
+      <div class="card">
+        <h2>2 · Load the file here</h2>
+        <p class="note">Accepts NASA POWER daily point CSV or JSON, or the CSV from <code>fetch_nasa_power.py</code>. You can load several files at once, one per location.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="fileIn" accept=".csv,.json,.txt" multiple style="display:none">
+          <div><b style="color:var(--text-primary)">Drop files here</b> or click to choose</div>
+          <div class="small muted" style="margin-top:4px">Needs: WS10M_MAX, WS10M, WD10M, T2M_MAX, RH2M, PS, PRECTOTCORR, GWETTOP · Optional: AOD_55</div>
+        </label>
+        <div id="loadMsg" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px" id="fdsCard">
+      <h2>NASA MODIS dust-storm frequency (MYDFDS_CLM_GLB_L3)</h2>
+      <p class="note">NASA's satellite record of dust storms: for each month, the share of days from 2003 to 2022 when MODIS Aqua Deep Blue dust optical depth passed 0.025 … 2, on a 0.1° grid (<a href="https://catalog.data.gov/dataset/climatological-monthly-frequency-of-dust-storm-over-land-for-varying-intensities-based-on-">data.gov</a>, DOI <a href="https://doi.org/10.5067/0U8YH42HD3QK">10.5067/0U8YH42HD3QK</a>). Once loaded, it calibrates the risk to each city's real seasonal dust climate, sets the map columns and 3D charts, and adds a dust layer to the 3D map.</p>
+      <div class="no-fds-only small" style="color:var(--text-secondary)">
+        <b style="color:var(--text-primary)">To add it:</b> the files need a free <a href="https://urs.earthdata.nasa.gov/users/new">NASA Earthdata login</a>. On your computer, from the project's <code>scripts</code> folder, run:
+        <span class="code" style="margin:6px 0">pip install earthaccess netCDF4 numpy
+python fetch_modis_fds.py --download</span>
+        This writes <code>site/data/fds.js</code>, which the app loads automatically when you open <code>site/index.html</code>. To use the data here instead, load the <code>fds.json</code> it creates:
+      </div>
+      <div class="presets"><label class="btn" style="display:inline-block">Load fds.json<input type="file" id="fdsIn" accept=".json,.js" style="display:none"></label><span class="small" id="fdsMsg" aria-live="polite"></span></div>
+    </div>
+    <div id="uResults" class="hidden" style="margin-top:16px">
+      <div class="filters">
+        <div class="field"><label for="uLoc">Location in your file</label><select id="uLoc"></select></div>
+      </div>
+      <div class="tiles" id="uTiles"></div>
+      <div class="stack">
+        <div class="card">
+          <h2>Dust-storm probability for your data</h2>
+          <p class="note" id="uProbNote"></p>
+          <div class="legend" id="uProbLegend"></div>
+          <div class="chart-host" id="uProbHost"></div>
+        </div>
+        <div class="card" id="uAodCard">
+          <h2>Aerosol optical depth in your file</h2>
+          <p class="note">Days at or above the dust threshold count as observed dust-storm days.</p>
+          <div class="chart-host" id="uAodHost"></div>
+        </div>
+        <div class="grid-eq">
+          <div class="card">
+            <h2>Highest-risk days</h2>
+            <p class="note">The 12 days with the highest predicted probability.</p>
+            <div id="uTop"></div>
+          </div>
+          <div class="card" id="retrainCard">
+            <h2>3 · Retrain on your data</h2>
+            <p class="note">Fits a logistic regression in your browser. Every 5th two-week block (20% of days, spread across the seasons) is held back for testing. The labels come from AOD_55.</p>
+            <div class="filters" style="margin-bottom:8px">
+              <div class="field"><label for="aodThr">Dust threshold (AOD)</label><input type="text" id="aodThr" value="1.0" inputmode="decimal" style="min-width:90px;width:90px"></div>
+              <button class="btn primary" id="retrainBtn" type="button">Retrain model</button>
+            </div>
+            <div id="retrainMsg" class="small"></div>
+            <div id="retrainOut"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<script src="data/model.js"></script>
+<script src="data/series.js"></script>
+<script src="data/terrain.js"></script>
+<script src="data/fds.js" onerror="this.remove()"></script>
+<script src="core.js"></script>
+<script src="gl3d.js"></script>
+<script src="views3d.js"></script>
+<script>
+"use strict";
+(function () {
+const C = window.DustCore;
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const SVGNS = "http://www.w3.org/2000/svg";
+const $ = (sel, el) => (el || document).querySelector(sel);
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "text") el.textContent = v;
+    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+function s(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "text") el.textContent = v;
+    else if (k === "style" && typeof v === "object") { for (const [sk, sv] of Object.entries(v)) el.style.setProperty(sk, sv); }
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c);
+  return el;
+}
+const pct = (p, d = 0) => (p * 100).toFixed(d) + "%";
+const fmt = (v, d = 1) => (v == null || Number.isNaN(v) ? "–" : Number(v).toFixed(d));
+const compass = (deg) => ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+const fmtDate = (d) => { const [y, m, dd] = d.split("-"); return `${+dd} ${MONTHS[+m - 1]} ${y}`; };
+
+// ---------- theme ----------
+$("#themeBtn").addEventListener("click", () => {
+  const root = document.documentElement;
+  const isDark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = isDark ? "light" : "dark";
+  rerender();
+});
+
+// ---------- shared tooltip helpers ----------
+function makeTip(host) {
+  const tip = h("div", { class: "tip", role: "status" });
+  host.append(tip);
+  return {
+    el: tip,
+    show(x, y, header, rows) {
+      tip.textContent = "";
+      if (header) tip.append(h("div", { class: "th", text: header }));
+      for (const r of rows) {
+        const key = r.key === "dot" ? h("span", { class: "key-dot", style: { background: r.color } })
+          : r.key === "line" ? h("span", { class: "key-line", style: { background: r.color } }) : null;
+        tip.append(h("div", { class: "row" }, key, h("strong", { text: r.value }), r.label ? h("span", { text: r.label }) : null));
+      }
+      tip.style.display = "block";
+      const hw = host.clientWidth, tw = tip.offsetWidth;
+      let left = x + 14;
+      if (left + tw > hw) left = Math.max(0, x - tw - 14);
+      tip.style.left = left + "px";
+      tip.style.top = Math.max(0, y - 10) + "px";
+    },
+    hide() { tip.style.display = "none"; },
+  };
+}
+
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+function niceTicks(min, max, count) {
+  const step = niceStep((max - min) / count || 1);
+  const out = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-6; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+
+/* Line chart with crosshair tooltip.
+   o = { x:[numbers], series:[{name,color,values,fmt}], markers:{name,color,idx:[...]}, refLines:[{y,label}],
+         xTicks:[{v,label}], xFormat:(i)=>string, yMin, yMax, yFmt, height, title, extra:(i)=>rows } */
+function lineChart(host, o) {
+  host.textContent = "";
+  const W = Math.max(300, host.clientWidth || 640), H = o.height || 220;
+  const m = { l: 44, r: 14, t: 14, b: 26 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const xs = o.x, n = xs.length;
+  if (!n) { host.append(h("p", { class: "small muted", text: "No data for this selection." })); return; }
+  const xmin = o.xMin != null ? o.xMin : xs[0], xmax = o.xMax != null ? o.xMax : xs[n - 1];
+  const X = (v) => m.l + (xmax === xmin ? iw / 2 : ((v - xmin) / (xmax - xmin)) * iw);
+  let ymax = o.yMax;
+  if (ymax == null) {
+    let mx = 0;
+    for (const sr of o.series) for (const v of sr.values) if (v > mx) mx = v;
+    for (const r of o.refLines || []) mx = Math.max(mx, r.y);
+    const st = niceStep((mx || 1) / 4);
+    ymax = Math.ceil(((mx || 1) * 1.05) / st) * st;
+  }
+  const ymin = o.yMin || 0;
+  const Y = (v) => m.t + ih - ((v - ymin) / (ymax - ymin)) * ih;
+  const yFmt = o.yFmt || ((v) => String(v));
+  const svg = s("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", "aria-label": o.title || "Line chart", tabindex: "0" });
+  for (const t of niceTicks(ymin, ymax, 4)) {
+    svg.append(s("line", { class: "grid-line", x1: m.l, x2: W - m.r, y1: Y(t), y2: Y(t) }));
+    svg.append(s("text", { class: "tick", x: m.l - 6, y: Y(t) + 4, "text-anchor": "end", text: yFmt(t) }));
+  }
+  svg.append(s("line", { class: "axis-line", x1: m.l, x2: W - m.r, y1: Y(ymin), y2: Y(ymin) }));
+  for (const t of o.xTicks || []) svg.append(s("text", { class: "tick", x: X(t.v), y: H - 6, "text-anchor": t.anchor || "middle", text: t.label }));
+  for (const r of o.refLines || []) {
+    svg.append(s("line", { class: "ref", x1: m.l, x2: W - m.r, y1: Y(r.y), y2: Y(r.y) }));
+    svg.append(s("text", { class: "reflabel", x: W - m.r, y: Y(r.y) - 5, "text-anchor": "end", text: r.label }));
+  }
+  for (const sr of o.series) {
+    let d = "", pen = false;
+    sr.values.forEach((v, i) => {
+      if (v == null || Number.isNaN(v)) { pen = false; return; }
+      d += (pen ? "L" : "M") + X(xs[i]).toFixed(1) + "," + Y(Math.min(v, ymax)).toFixed(1);
+      pen = true;
+    });
+    svg.append(s("path", { d, style: { fill: "none", stroke: sr.color, "stroke-width": "2", "stroke-linejoin": "round", "stroke-linecap": "round" } }));
+  }
+  if (o.markers) {
+    const base = o.markers.on;
+    for (const i of o.markers.idx) {
+      const v = base ? base.values[i] : ymax;
+      svg.append(s("circle", { cx: X(xs[i]), cy: Y(Math.min(v, ymax)), r: 4, style: { fill: o.markers.color, stroke: "var(--surface-1)", "stroke-width": "2" } }));
+    }
+  }
+  const cross = s("line", { class: "cross", y1: m.t, y2: m.t + ih, style: { display: "none" } });
+  svg.append(cross);
+  const dots = o.series.map((sr) => { const c = s("circle", { r: 4.5, style: { fill: sr.color, stroke: "var(--surface-1)", "stroke-width": "2", display: "none" } }); svg.append(c); return c; });
+  const hit = s("rect", { x: m.l, y: 0, width: iw, height: H, style: { fill: "transparent" } });
+  svg.append(hit);
+  host.append(svg);
+  const tip = makeTip(host);
+  let cur = -1;
+  function nearest(px) {
+    const v = xmin + ((px - m.l) / iw) * (xmax - xmin);
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] < v) lo = mid; else hi = mid; }
+    return Math.abs(xs[lo] - v) <= Math.abs(xs[hi] - v) ? lo : hi;
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(n - 1, i));
+    const cx = X(xs[cur]);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.style.display = "";
+    const rows = [];
+    o.series.forEach((sr, k) => {
+      const v = sr.values[cur];
+      if (v == null || Number.isNaN(v)) { dots[k].style.display = "none"; return; }
+      dots[k].setAttribute("cx", cx); dots[k].setAttribute("cy", Y(Math.min(v, ymax))); dots[k].style.display = "";
+      rows.push({ key: "line", color: sr.color, value: (sr.fmt || yFmt)(v), label: sr.name });
+    });
+    if (o.extra) rows.push(...o.extra(cur));
+    const scale = host.clientWidth / W;
+    tip.show(cx * scale, m.t, o.xFormat ? o.xFormat(cur) : String(xs[cur]), rows);
+  }
+  function hide() { cross.style.display = "none"; dots.forEach((d) => (d.style.display = "none")); tip.hide(); }
+  svg.addEventListener("pointermove", (e) => { const r = svg.getBoundingClientRect(); show(nearest(((e.clientX - r.left) / r.width) * W)); });
+  svg.addEventListener("pointerleave", hide);
+  svg.addEventListener("blur", hide);
+  svg.addEventListener("focus", () => show(cur < 0 ? n - 1 : cur));
+  svg.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 10 : 1;
+    if (e.key === "ArrowRight") { show(cur + step); e.preventDefault(); }
+    if (e.key === "ArrowLeft") { show(cur - step); e.preventDefault(); }
+    if (e.key === "Escape") hide();
+  });
+}
+
+function barPath(x0, x1, y, bh, r) {
+  const dir = x1 >= x0 ? 1 : -1;
+  const len = Math.abs(x1 - x0);
+  r = Math.min(r, len, bh / 2);
+  if (len < 0.5) return "";
+  const xe = x1 - dir * r;
+  return `M${x0},${y} H${xe} A${r},${r} 0 0 ${dir > 0 ? 1 : 0} ${x1},${y + r} V${y + bh - r} A${r},${r} 0 0 ${dir > 0 ? 1 : 0} ${xe},${y + bh} H${x0} Z`;
+}
+
+/* Horizontal bars. rows: [{label, value, color, tip}] ; o: {diverging, fmt, labelW, max} */
+function hBars(host, rows, o) {
+  host.textContent = "";
+  const W = Math.max(300, host.clientWidth || 560);
+  const rowH = 30, bh = 14, labelW = o.labelW || 190, padR = 64, padL = o.diverging ? 64 : 0;
+  const H = rows.length * rowH + 8;
+  const max = o.max || Math.max(1e-9, ...rows.map((r) => Math.abs(r.value)));
+  const x0 = o.diverging ? labelW + padL + (W - labelW - padL - padR) / 2 : labelW + 8;
+  const span = o.diverging ? (W - labelW - padL - padR) / 2 : W - labelW - 8 - padR;
+  const svg = s("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", "aria-label": o.title || "Bar chart" });
+  svg.append(s("line", { class: "axis-line", x1: x0, x2: x0, y1: 2, y2: H - 4 }));
+  const tip = makeTip(host);
+  rows.forEach((r, i) => {
+    const y = 4 + i * rowH + (rowH - bh) / 2;
+    const x1 = x0 + (r.value / max) * span;
+    const g = s("g", { class: "hover-mark", tabindex: "0", role: "img", "aria-label": `${r.label}: ${o.fmt(r.value)}` });
+    g.append(s("rect", { x: 0, y: 4 + i * rowH, width: W, height: rowH, style: { fill: "transparent" } }));
+    g.append(s("text", { class: "cat-label", x: labelW - 8 + (o.diverging ? 0 : 0), y: y + bh / 2 + 4, "text-anchor": "end", text: r.label }));
+    const d = barPath(x0, x1, y, bh, 4);
+    if (d) g.append(s("path", { d, style: { fill: r.color } }));
+    const right = x1 >= x0;
+    g.append(s("text", { class: "val-label", x: x1 + (right ? 6 : -6), y: y + bh / 2 + 4, "text-anchor": right ? "start" : "end", text: o.fmt(r.value) }));
+    const showTip = (e) => {
+      const rect = svg.getBoundingClientRect();
+      const sx = e && e.clientX != null ? e.clientX - rect.left : (Math.max(x0, x1) / W) * rect.width;
+      tip.show(sx, (y / H) * rect.height, r.label, [{ key: "line", color: r.color, value: o.fmt(r.value), label: r.tip || "" }]);
+    };
+    g.addEventListener("pointermove", showTip);
+    g.addEventListener("pointerleave", () => tip.hide());
+    g.addEventListener("focus", () => showTip(null));
+    g.addEventListener("blur", () => tip.hide());
+    svg.append(g);
+  });
+  host.append(svg);
+}
+
+// ---------- Saudi Arabia outline (approximate, lon/lat) ----------
+const KSA = [[34.96,29.36],[36.07,29.19],[36.5,29.5],[36.75,29.87],[37.5,30.0],[37.67,30.34],[38.0,30.5],[37.0,31.5],[39.0,32.0],[39.2,32.16],[40.4,31.95],[41.44,31.37],[42.08,31.11],[44.71,29.18],[46.55,29.1],[47.46,29.0],[47.71,28.53],[48.42,28.55],[48.81,27.69],[49.3,27.46],[49.47,27.11],[50.15,26.69],[50.21,26.28],[50.11,25.94],[50.24,25.61],[50.53,25.33],[50.66,24.99],[50.81,24.75],[51.11,24.56],[51.39,24.63],[51.58,24.25],[51.62,24.01],[52.0,23.0],[55.01,22.5],[55.21,22.71],[55.67,22.0],[55.0,20.0],[52.0,19.0],[49.12,18.62],[48.18,18.17],[47.47,17.12],[47.0,16.95],[46.75,17.28],[46.37,17.23],[45.4,17.33],[45.22,17.43],[44.06,17.41],[43.79,17.32],[43.38,17.58],[43.12,17.09],[43.22,16.67],[42.78,16.35],[42.65,16.77],[42.35,17.08],[42.27,17.47],[41.75,17.83],[41.22,18.67],[40.94,19.49],[40.25,20.17],[39.8,20.34],[39.14,21.29],[39.02,21.99],[38.49,23.69],[38.02,24.08],[37.48,24.29],[37.15,24.86],[37.21,25.08],[36.93,25.6],[36.64,25.83],[36.25,26.57],[35.64,27.38],[35.13,28.06],[34.63,28.06],[34.79,28.61],[34.83,28.96],[34.96,29.36]];
+const BINS = [0.02, 0.05, 0.10, 0.20, 0.30];
+const BIN_LABELS = ["<2%", "2–5%", "5–10%", "10–20%", "20–30%", "≥30%"];
+function bin(f) { let b = 0; for (const t of BINS) if (f >= t) b++; return b; }
+const binVar = (b, dot) => (b === 0 ? (dot ? "var(--bin-0-dot)" : "var(--bin-0)") : `var(--bin-${b})`);
+
+// ---------- state ----------
+const S = { model: null, series: null, modelKey: "gradient_boosting", custom: null, city: "Riyadh", date: null, inputs: null, upload: null, terrain: null,
+  fds: null, fdsThr: "1", fdsFlag: 1, calibrate: true, mapLayer: true };
+let map3d = null, surfTimer = null;
+const has3D = () => !!(map3d && map3d.ok);
+
+function activeModel() {
+  if (S.modelKey === "retrained" && S.custom) return { m: S.custom.model, thr: S.custom.thr, name: "Logistic regression (retrained on your data)" };
+  const m = S.model.models[S.modelKey];
+  return { m, thr: S.model.metrics[S.modelKey].threshold, name: S.modelKey === "logistic" ? "Logistic regression" : "Gradient boosting" };
+}
+function locByName(n) { return S.model.locations.find((l) => l.name === n); }
+function monthOf(date) { return +date.slice(5, 7); }
+function clim(city, month) { return S.model.climatology[city][month]; }
+function probRaw(inputs, city, date) {
+  const loc = locByName(city);
+  const x = C.featureVector(Object.assign({}, inputs, { date, lat: loc.lat, lon: loc.lon }), S.model.features);
+  return C.predict(activeModel().m, x);
+}
+/* NASA MODIS share of days (0-1) for a city and month at the chosen intensity and flag; null if unavailable. */
+function modisFreq(city, month) {
+  if (!S.fds) return null;
+  const row = C.fdsCity(S.fds, city, S.fdsThr, S.fdsFlag);
+  const v = row && row[month - 1];
+  return v == null ? null : v / 100;
+}
+const SAMPLE_DAYS_PER_MONTH = 4 * 30.4; // 4 sample years
+const calibrating = () => !!(S.fds && S.calibrate && S.modelKey !== "retrained");
+/* Model probability, re-based to NASA's observed dust climatology for that city and month when calibration is on. */
+function probFor(inputs, city, date) {
+  const p = probRaw(inputs, city, date);
+  if (!calibrating()) return p;
+  const mo = monthOf(date), b = modisFreq(city, mo);
+  if (b == null) return p;
+  return C.priorShift(p, b, C.smoothRate(clim(city, mo).dust_freq, SAMPLE_DAYS_PER_MONTH));
+}
+/* Dust-day share used by the map columns and charts: NASA MODIS when loaded, otherwise the sample. */
+function freq(city, month) { return S.fds ? modisFreq(city, month) : clim(city, month).dust_freq; }
+function freqSource(short) {
+  if (!S.fds) return short ? "simulated sample" : "the simulated sample (AOD ≥ 1)";
+  const t = `DOD > ${S.fdsThr}`;
+  return short ? `NASA MODIS, ${t}` : `NASA MODIS Aqua Deep Blue, ${t}, quality flag ${S.fdsFlag}, ${S.fds.period || "2003–2022"}`;
+}
+const DAYS_IN_MONTH = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function daysPerYear(city) {
+  let s = 0;
+  for (let m = 1; m <= 12; m++) { const f = freq(city, m); if (f != null) s += f * DAYS_IN_MONTH[m - 1]; }
+  return s;
+}
+
+// ---------- PREDICT ----------
+const SLIDERS = [
+  { k: "WS10M_MAX", label: "Max wind speed", unit: "m/s", min: 1, max: 25, step: 0.1, d: 1 },
+  { k: "WS10M", label: "Mean wind speed", unit: "m/s", min: 0.5, max: 15, step: 0.1, d: 1 },
+  { k: "WS10M_MAX_LAG1", label: "Yesterday's max wind", unit: "m/s", min: 1, max: 25, step: 0.1, d: 1 },
+  { k: "WD10M", label: "Wind direction (from)", unit: "°", min: 0, max: 359, step: 1, d: 0, show: (v) => `${Math.round(v)}° ${compass(v)}` },
+  { k: "T2M_MAX", label: "Max temperature", unit: "°C", min: 0, max: 52, step: 0.5, d: 1 },
+  { k: "RH2M", label: "Relative humidity", unit: "%", min: 2, max: 100, step: 1, d: 0 },
+  { k: "PS_CHG", label: "Pressure change vs yesterday", unit: "kPa", min: -1.5, max: 1.5, step: 0.05, d: 2, show: (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)} kPa` },
+  { k: "PRECIP_3D", label: "Rain in last 3 days", unit: "mm", min: 0, max: 60, step: 0.5, d: 1 },
+  { k: "GWETTOP", label: "Surface soil wetness", unit: "", min: 0.02, max: 0.8, step: 0.01, d: 2 },
+  { k: "AOD_LAG1", label: "Yesterday's haze (AOD)", unit: "", min: 0.05, max: 3, step: 0.01, d: 2 },
+];
+const showVal = (sl, v) => (sl.show ? sl.show(v) : `${v.toFixed(sl.d)}${sl.unit ? " " + sl.unit : ""}`);
+
+function typicalInputs(city, month) {
+  const c = clim(city, month);
+  const o = {};
+  for (const sl of SLIDERS) o[sl.k] = c[sl.k];
+  return o;
+}
+function presetInputs(name, city, month) {
+  const c = clim(city, month), t = typicalInputs(city, month);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (name === "shamal") {
+    const w = Math.max(c.p90_WS10M_MAX + 2.5, 11);
+    return Object.assign(t, { WS10M_MAX: w, WS10M: w * 0.62, WS10M_MAX_LAG1: w - 1, WD10M: 320, RH2M: clamp(c.RH2M - 8, 4, 100), PS_CHG: 0.1, PRECIP_3D: 0, T2M_MAX: c.T2M_MAX + 1, AOD_LAG1: Math.max(c.AOD_LAG1 || 0.4, 0.75) });
+  }
+  if (name === "front") return Object.assign(t, { WS10M_MAX: 13, WS10M: 7.5, WS10M_MAX_LAG1: 6, WD10M: 300, PS_CHG: 0.6, PRECIP_3D: 0, T2M_MAX: c.T2M_MAX - 2 });
+  if (name === "hazy") return Object.assign(t, { AOD_LAG1: 1.4, WS10M_MAX: Math.max(c.WS10M_MAX, 7), WS10M: Math.max(c.WS10M, 4) });
+  if (name === "rain") return Object.assign(t, { WS10M_MAX: 11, WS10M: 6.5, WS10M_MAX_LAG1: 8, WD10M: 315, PS_CHG: 0.3, PRECIP_3D: 15, GWETTOP: 0.35, RH2M: clamp(c.RH2M + 20, 4, 100) });
+  return t;
+}
+
+function buildSliders() {
+  const host = $("#sliders");
+  host.textContent = "";
+  for (const sl of SLIDERS) {
+    const id = "sl-" + sl.k;
+    const out = h("output", { for: id, id: id + "-o" });
+    const inp = h("input", { type: "range", id, min: sl.min, max: sl.max, step: sl.step });
+    inp.addEventListener("input", () => { S.inputs[sl.k] = +inp.value; markPreset(null); updatePrediction(); });
+    host.append(h("div", { class: "sl" }, h("label", { for: id, text: sl.label }), out, inp, h("div", { class: "typ", id: id + "-t" })));
+  }
+}
+function syncSliders() {
+  const c = typicalInputs(S.city, monthOf(S.date));
+  for (const sl of SLIDERS) {
+    const inp = $("#sl-" + sl.k);
+    inp.value = S.inputs[sl.k];
+    $("#sl-" + sl.k + "-o").textContent = showVal(sl, S.inputs[sl.k]);
+    $("#sl-" + sl.k + "-t").textContent = "Typical: " + showVal(sl, c[sl.k]);
+  }
+}
+function markPreset(name) {
+  document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.preset === name ? "true" : "false"));
+}
+function applyPreset(name) {
+  S.inputs = presetInputs(name, S.city, monthOf(S.date));
+  markPreset(name);
+  syncSliders();
+  updatePrediction();
+}
+
+const ICONS = {
+  low: (c) => s("svg", { width: 18, height: 18, viewBox: "0 0 20 20", "aria-hidden": "true" }, s("circle", { cx: 10, cy: 10, r: 9, style: { fill: c } }), s("path", { d: "M6 10.5l2.6 2.6L14 7.6", style: { fill: "none", stroke: "#fff", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" } })),
+  moderate: (c) => s("svg", { width: 18, height: 18, viewBox: "0 0 20 20", "aria-hidden": "true" }, s("path", { d: "M10 1.8L19 17.6H1z", style: { fill: c } }), s("rect", { x: 9, y: 7, width: 2, height: 5.5, rx: 1, fill: "#0b0b0b" }), s("circle", { cx: 10, cy: 14.8, r: 1.1, fill: "#0b0b0b" })),
+  high: (c) => s("svg", { width: 18, height: 18, viewBox: "0 0 20 20", "aria-hidden": "true" }, s("path", { d: "M10 1.8L19 17.6H1z", style: { fill: c } }), s("rect", { x: 9, y: 7, width: 2, height: 5.5, rx: 1, fill: "#fff" }), s("circle", { cx: 10, cy: 14.8, r: 1.1, fill: "#fff" })),
+  severe: (c) => s("svg", { width: 18, height: 18, viewBox: "0 0 20 20", "aria-hidden": "true" }, s("path", { d: "M6.3 1h7.4L19 6.3v7.4L13.7 19H6.3L1 13.7V6.3z", style: { fill: c } }), s("path", { d: "M7 7l6 6M13 7l-6 6", style: { stroke: "#fff", "stroke-width": "2", "stroke-linecap": "round" } })),
+};
+const RISK_COLOR = { low: "var(--good)", moderate: "var(--warning)", high: "var(--serious)", severe: "var(--critical)" };
+function riskBadge(p) {
+  const lv = C.riskLevel(p);
+  return h("span", { class: "badge" }, ICONS[lv.key](RISK_COLOR[lv.key]), `${lv.label} risk`);
+}
+
+function updatePrediction() {
+  if (!S.inputs) return;
+  for (const sl of SLIDERS) $("#sl-" + sl.k + "-o").textContent = showVal(sl, S.inputs[sl.k]);
+  const p = probFor(S.inputs, S.city, S.date);
+  const { thr, name } = activeModel();
+  const mo = monthOf(S.date);
+  const c = clim(S.city, mo);
+  $("#resLbl").textContent = `Dust-storm probability · ${S.city} · ${fmtDate(S.date)}`;
+  $("#resPct").textContent = pct(p);
+  const b = $("#resBadge"); b.textContent = ""; b.append(riskBadge(p));
+  $("#resAlert").textContent = p >= thr ? `Above the model's alert threshold (${pct(thr)}): issue a dust warning` : `Below the model's alert threshold (${pct(thr)})`;
+  const meter = $("#resMeter");
+  const fill = meter.querySelector("span");
+  fill.style.width = Math.max(1, p * 100) + "%";
+  fill.style.background = RISK_COLOR[C.riskLevel(p).key];
+  meter.querySelector(".thr").style.left = `calc(${thr * 100}% - 1px)`;
+  if (has3D()) map3d.setRisk(p);
+  clearTimeout(surfTimer);
+  surfTimer = setTimeout(() => { if (currentView() === "predict") Views3D.renderSurface($("#surfHost")); }, 90);
+  const typical = probFor(typicalInputs(S.city, mo), S.city, S.date);
+  const facts = $("#resFacts"); facts.textContent = "";
+  facts.append(
+    h("div", {}, "Typical day this month: ", h("b", { text: pct(typical) })),
+    h("div", {}, `${MONTHS_LONG[mo - 1]} dust-storm days in ${S.model.simulated ? "sample" : "NASA POWER " + (S.model.years ? S.model.years.join("–") : "data")}: `, h("b", { text: pct(c.dust_freq, 1) })),
+    h("div", {}, "Model: ", h("b", { text: name })),
+  );
+  const mf = modisFreq(S.city, mo);
+  if (S.fds) facts.append(
+    h("div", {}, `NASA MODIS, ${MONTHS_LONG[mo - 1]} days with DOD > ${S.fdsThr}: `, h("b", { text: mf == null ? "no data" : pct(mf, 1) })),
+    h("div", {}, calibrating() && mf != null ? "Before calibration: " : "Calibration: ", h("b", { text: calibrating() && mf != null ? pct(probRaw(S.inputs, S.city, S.date)) : (S.modelKey === "retrained" ? "off for a retrained model" : "off") })),
+  );
+  // drivers: exact Shapley values against a typical-day baseline (9 inputs -> 512 coalitions)
+  const base = typicalInputs(S.city, mo);
+  const nF = SLIDERS.length, N = 1 << nF, fS = new Float64Array(N);
+  for (let mask = 0; mask < N; mask++) {
+    const mix = {};
+    SLIDERS.forEach((sl, j) => { mix[sl.k] = mask & (1 << j) ? S.inputs[sl.k] : base[sl.k]; });
+    fS[mask] = probFor(mix, S.city, S.date);
+  }
+  const fact = [1]; for (let i = 1; i <= nF; i++) fact[i] = fact[i - 1] * i;
+  const popcount = (x) => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
+  const phi = SLIDERS.map((_, j) => {
+    let v = 0;
+    for (let mask = 0; mask < N; mask++) {
+      if (mask & (1 << j)) continue;
+      const k = popcount(mask);
+      v += (fact[k] * fact[nF - k - 1] / fact[nF]) * (fS[mask | (1 << j)] - fS[mask]);
+    }
+    return v * 100;
+  });
+  const rows = SLIDERS.map((sl, j) => ({ label: sl.label, value: phi[j], color: phi[j] >= 0 ? "var(--div-up)" : "var(--div-down)", tip: `now ${showVal(sl, S.inputs[sl.k])} · typical ${showVal(sl, c[sl.k])}` }))
+    .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+  const total = (p - typical) * 100;
+  $("#driversNote").textContent = Math.abs(total) < 0.05 && rows.every((r) => Math.abs(r.value) < 0.05)
+    ? "Every input matches a typical day for this month. Move a slider or pick a scenario to see what changes the risk."
+    : `Risk is ${Math.abs(total).toFixed(1)} points ${total >= 0 ? "above" : "below"} a typical day (${pct(typical)} → ${pct(p)}). The bars add up to that difference.`;
+  const maxAbs = Math.max(5, ...rows.map((r) => Math.abs(r.value)));
+  hBars($("#driversHost"), rows, { diverging: true, max: maxAbs, labelW: 200, fmt: (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} pts`, title: "Contribution of each input to the risk" });
+}
+
+function renderGLinks() {
+  const l = locByName(S.city), g = $("#gLinks");
+  g.textContent = "";
+  g.append(
+    h("a", { href: `https://www.google.com/maps/@?api=1&map_action=map&center=${l.lat},${l.lon}&zoom=11&basemap=satellite`, target: "_blank", rel: "noopener" }, `View ${S.city} in Google Maps (satellite) ↗`),
+    h("a", { href: `https://earth.google.com/web/@${l.lat},${l.lon},650a,70000d,35y,0h,60t,0r`, target: "_blank", rel: "noopener" }, `Fly over ${S.city} in Google Earth 3D ↗`),
+  );
+}
+function renderMap() {
+  const mo = monthOf(S.date);
+  $("#mapTitle").textContent = `Dust-storm days in ${MONTHS_LONG[mo - 1]}`;
+  $("#mapNote").textContent = `Share of ${MONTHS_LONG[mo - 1]} days with a dust storm, by city (${freqSource()}).`;
+  renderGLinks();
+  if (has3D()) {
+    map3d.update();
+    map3d.setOverlay(S.fds && S.mapLayer ? C.fdsGrid(S.fds, S.fdsThr) : null, mo);
+    const lg = $("#mapLegend"); lg.textContent = "";
+    BIN_LABELS.forEach((t, i) => lg.append(h("span", { class: "it" }, h("span", { class: "sw", style: { background: binVar(i, true) } }), t)));
+    lg.append(h("span", { class: "it" }, h("span", { class: "sw", style: { background: "#d4a46a", borderRadius: "50%", opacity: 0.8 } }), "Dust plume (your forecast)"));
+    return;
+  }
+  $("#map3dHost").classList.add("hidden");
+  $("#mapHost").classList.remove("hidden");
+  const host = $("#mapHost");
+  host.textContent = "";
+  const lon0 = 34, lon1 = 56.2, lat0 = 16, lat1 = 32.8, k = 30, cosl = Math.cos((24 * Math.PI) / 180);
+  const W = (lon1 - lon0) * k * cosl, H = (lat1 - lat0) * k;
+  const P = (lon, lat) => [(lon - lon0) * k * cosl, (lat1 - lat) * k];
+  const svg = s("svg", { class: "chart", viewBox: `0 0 ${W.toFixed(0)} ${H.toFixed(0)}`, width: "100%", role: "img", "aria-label": "Map of Saudi Arabia with dust-storm frequency by city" });
+  const d = KSA.map(([lo, la], i) => (i ? "L" : "M") + P(lo, la).map((v) => v.toFixed(1)).join(",")).join("") + "Z";
+  svg.append(s("path", { d, style: { fill: "var(--surface-2)", stroke: "var(--axis)", "stroke-width": "1.2", "stroke-linejoin": "round" } }));
+  const geo = [["Red Sea", 37.2, 21.2, -60], ["Arabian Gulf", 52.5, 26.0, -32], ["Rub' al Khali", 50.0, 20.6, 0], ["Nafud", 40.6, 28.6, 0]];
+  for (const [t, lo, la, rot] of geo) {
+    const [x, y] = P(lo, la);
+    svg.append(s("text", { x, y, "text-anchor": "middle", transform: `rotate(${rot} ${x} ${y})`, style: { fill: "var(--text-muted)", "font-size": "12px", "font-style": "italic", "letter-spacing": "0.04em" }, text: t }));
+  }
+  const tip = makeTip(host);
+  for (const loc of S.model.locations) {
+    const [x, y] = P(loc.lon, loc.lat);
+    const f = clim(loc.name, mo).dust_freq;
+    const b = bin(f);
+    const sel = loc.name === S.city;
+    const g = s("g", { class: "map-city", tabindex: "0", role: "button", "aria-label": `${loc.name}: ${pct(f)} of ${MONTHS_LONG[mo - 1]} days were dust-storm days. Select.` });
+    g.append(s("circle", { cx: x, cy: y, r: 22, style: { fill: "transparent" } }));
+    if (sel) g.append(s("circle", { cx: x, cy: y, r: 15, style: { fill: "none", stroke: "var(--text-primary)", "stroke-width": "2" } }));
+    g.append(s("circle", { class: "ring-focus", cx: x, cy: y, r: 10, style: { fill: binVar(b, true), stroke: "var(--surface-1)", "stroke-width": "2" } }));
+    const right = loc.lon < 49;
+    g.append(s("text", { x: x + (right ? 19 : -19), y: y + 4, "text-anchor": right ? "start" : "end", style: { fill: sel ? "var(--text-primary)" : "var(--text-secondary)", "font-size": "13px", "font-weight": sel ? "600" : "400" }, text: loc.name }));
+    const show = () => {
+      const r = svg.getBoundingClientRect();
+      tip.show((x / W) * r.width, (y / H) * r.height, `${loc.name} · ${loc.region}`, [
+        { key: "dot", color: binVar(b, true), value: pct(f), label: `of ${MONTHS_LONG[mo - 1]} days` },
+        { value: `${loc.dust_days_per_year}`, label: "dust-storm days per year" },
+      ]);
+    };
+    g.addEventListener("pointerenter", show);
+    g.addEventListener("pointerleave", () => tip.hide());
+    g.addEventListener("focus", show);
+    g.addEventListener("blur", () => tip.hide());
+    const pick = () => { setCity(loc.name); };
+    g.addEventListener("click", pick);
+    g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    svg.append(g);
+  }
+  host.append(svg);
+  const lg = $("#mapLegend"); lg.textContent = "";
+  BIN_LABELS.forEach((t, i) => lg.append(h("span", { class: "it" }, h("span", { class: "sw", style: { background: binVar(i, true), borderRadius: "50%" } }), t)));
+}
+
+function setCity(name) {
+  S.city = name;
+  $("#pCity").value = name;
+  S.inputs = typicalInputs(S.city, monthOf(S.date));
+  markPreset("typical");
+  renderMap(); syncSliders(); updatePrediction();
+}
+
+function initPredict() {
+  const sel = $("#pCity");
+  for (const l of S.model.locations) sel.append(h("option", { value: l.name, text: `${l.name} (${l.region})` }));
+  sel.value = S.city;
+  sel.addEventListener("change", () => setCity(sel.value));
+  const today = new Date();
+  S.date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const di = $("#pDate"); di.value = S.date;
+  di.addEventListener("change", () => {
+    if (!di.value) return;
+    const oldMo = monthOf(S.date);
+    S.date = di.value;
+    if (monthOf(S.date) !== oldMo) { S.inputs = typicalInputs(S.city, monthOf(S.date)); markPreset("typical"); }
+    renderMap(); syncSliders(); updatePrediction();
+  });
+  fillModelSelect();
+  $("#pModel").addEventListener("change", (e) => { S.modelKey = e.target.value; updatePrediction(); });
+  document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+  buildSliders();
+  S.inputs = typicalInputs(S.city, monthOf(S.date));
+  markPreset("typical");
+}
+function fillModelSelect() {
+  const sel = $("#pModel"); sel.textContent = "";
+  sel.append(h("option", { value: "gradient_boosting", text: "Gradient boosting (bundled)" }));
+  sel.append(h("option", { value: "logistic", text: "Logistic regression (bundled)" }));
+  if (S.custom) sel.append(h("option", { value: "retrained", text: "Retrained on your data" }));
+  sel.value = S.modelKey;
+}
+
+// ---------- EXPLORE ----------
+function yearTicks(dates) {
+  const out = [];
+  dates.forEach((d, i) => { if (d.slice(8, 10) === "01") out.push({ v: i, label: MONTHS[+d.slice(5, 7) - 1] }); });
+  return out;
+}
+function initExplore() {
+  const c = $("#eCity"), y = $("#eYear");
+  for (const l of S.model.locations) c.append(h("option", { value: l.name, text: l.name }));
+  const years = [...new Set(S.series[S.model.locations[0].name].date.map((d) => d.slice(0, 4)))];
+  for (const yr of years) y.append(h("option", { value: yr, text: yr == S.model.split.test ? `${yr} (held-out test year)` : `${yr} (training)` }));
+  c.value = S.city; y.value = String(S.model.split.test);
+  c.addEventListener("change", renderExplore);
+  y.addEventListener("change", renderExplore);
+}
+function renderExplore() {
+  const city = $("#eCity").value, yr = $("#eYear").value;
+  const sr = S.series[city];
+  const idx = []; sr.date.forEach((d, i) => { if (d.startsWith(yr)) idx.push(i); });
+  const dates = idx.map((i) => sr.date[i]), aod = idx.map((i) => sr.aod[i]), p = idx.map((i) => sr.p[i]), wmax = idx.map((i) => sr.wmax[i]);
+  const thrA = S.model.aod_threshold, thrP = S.model.metrics.gradient_boosting.threshold;
+  const obs = aod.map((v) => (v >= thrA ? 1 : 0));
+  const mt = C.metricsAt(obs, p, thrP);
+  let imax = 0; aod.forEach((v, i) => { if (v > aod[imax]) imax = i; });
+  let wmx = 0; wmax.forEach((v, i) => { if (v > wmax[wmx]) wmx = i; });
+  const test = +yr === S.model.split.test;
+  const tiles = $("#eTiles"); tiles.textContent = "";
+  const tile = (k, v, d) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: v }), h("div", { class: "d", text: d }));
+  tiles.append(
+    tile("Dust-storm days", String(mt.positives), `${city}, ${yr}`),
+    tile("Highest AOD", fmt(aod[imax], 2), fmtDate(dates[imax])),
+    tile("Strongest max wind", `${fmt(wmax[wmx])} m/s`, fmtDate(dates[wmx])),
+    tile("Dust days caught by model", `${mt.tp} of ${mt.positives}`, `${mt.fp} false alarms · ${test ? "unseen test year" : "training year (in-sample)"}`),
+  );
+  const x = dates.map((_, i) => i), xt = yearTicks(dates);
+  lineChart($("#aodHost"), {
+    x, xTicks: xt, title: `AOD at 550 nm, ${city} ${yr}`,
+    series: [{ name: "AOD", color: "var(--series-aod)", values: aod, fmt: (v) => v.toFixed(2) }],
+    refLines: [{ y: thrA, label: "Dust-storm threshold (1.0)" }],
+    yFmt: (v) => v.toFixed(1), xFormat: (i) => fmtDate(dates[i]),
+    extra: (i) => [{ value: `${fmt(wmax[i])} m/s`, label: "max wind" }],
+  });
+  const dustIdx = obs.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+  const probSeries = { name: "Probability", color: "var(--series-prob)", values: p, fmt: (v) => pct(v) };
+  $("#probNote").textContent = `Gradient boosting model, ${test ? "on the held-out test year it never saw in training" : "on a training year, so these are in-sample fits"}. The line marks the alert threshold (${pct(thrP)}).`;
+  lineChart($("#probHost"), {
+    x, xTicks: xt, title: `Model probability, ${city} ${yr}`, yMin: 0, yMax: 1,
+    series: [probSeries], markers: { color: "var(--series-aod)", idx: dustIdx, on: probSeries },
+    refLines: [{ y: thrP, label: `Alert threshold (${pct(thrP)})` }],
+    yFmt: (v) => pct(v), xFormat: (i) => fmtDate(dates[i]),
+    extra: (i) => [{ key: "dot", color: obs[i] ? "var(--series-aod)" : "var(--axis)", value: obs[i] ? "Dust storm" : "No dust storm", label: `AOD ${aod[i].toFixed(2)}` }],
+  });
+  renderHeatmap();
+  if (S.fds) renderProfile(city);
+  $("#scatTitle").textContent = `Wind, humidity and dust in ${city} (3D)`;
+  const yrs = S.series[city].date; $("#scatNote").textContent = `Every day for ${city}, ${yrs[0].slice(0, 4)}–${yrs[yrs.length - 1].slice(0, 4)}. Dust storms (orange) sit above the threshold plane; strong winds and dry air make them more likely.`;
+  $("#ribTitle").textContent = `Every city through ${yr} (3D)`;
+  if (has3D()) { Views3D.renderScatter3D($("#scatHost"), city); Views3D.renderRibbons3D($("#ribHost"), yr); }
+  else { ["#scatHost", "#ribHost"].forEach((id) => { $(id).textContent = ""; $(id).append(h("p", { class: "small muted", text: "3D views need WebGL, which isn't available in this browser." })); }); }
+}
+function renderHeatmap() {
+  const locs = S.model.locations.slice().sort((a, b) => daysPerYear(b.name) - daysPerYear(a.name));
+  $("#heatNote").textContent = S.fds
+    ? `Share of days with a dust storm, by city and month: ${freqSource()}. Drag to rotate.`
+    : "Share of days that were dust-storm days, by city and month, across all sample years. Drag to rotate.";
+  const use3D = has3D();
+  $("#bars3dHost").classList.toggle("hidden", !use3D);
+  $("#heatHost").classList.toggle("hidden", use3D);
+  if (use3D) Views3D.renderBars3D($("#bars3dHost"));
+  const host = $("#heatHost"); host.textContent = "";
+  const W = Math.max(320, host.clientWidth || 700), labelW = 86, top = 18;
+  const cw = (W - labelW) / 12, ch = 26, gap = 2;
+  const H = top + locs.length * ch + 4;
+  const svg = s("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, role: "img", "aria-label": "Heatmap of dust-storm day share by city and month" });
+  MONTHS.forEach((m, j) => svg.append(s("text", { class: "tick", x: labelW + j * cw + cw / 2, y: 12, "text-anchor": "middle", text: m })));
+  const tip = makeTip(host);
+  locs.forEach((l, i) => {
+    svg.append(s("text", { class: "cat-label", x: labelW - 8, y: top + i * ch + ch / 2 + 4, "text-anchor": "end", text: l.name }));
+    for (let mo = 1; mo <= 12; mo++) {
+      const f = freq(l.name, mo) || 0, b = bin(f);
+      const x = labelW + (mo - 1) * cw, y = top + i * ch;
+      const r = s("rect", { class: "hover-mark", x: x + gap / 2, y: y + gap / 2, width: cw - gap, height: ch - gap, rx: 3, tabindex: "0", "aria-label": `${l.name}, ${MONTHS_LONG[mo - 1]}: ${pct(f, 1)}`, style: { fill: binVar(b, false) } });
+      const show = () => { const rc = svg.getBoundingClientRect(); tip.show(((x + cw) / W) * rc.width, (y / H) * rc.height, `${l.name} · ${MONTHS_LONG[mo - 1]}`, [{ key: "dot", color: binVar(b, true), value: pct(f, 1), label: "of days were dust-storm days" }]); };
+      r.addEventListener("pointerenter", show); r.addEventListener("focus", show);
+      r.addEventListener("pointerleave", () => tip.hide()); r.addEventListener("blur", () => tip.hide());
+      svg.append(r);
+    }
+  });
+  if (!use3D) host.append(svg);
+  const lg = $("#heatLegend"); lg.textContent = "";
+  BIN_LABELS.forEach((t, i) => lg.append(h("span", { class: "it" }, h("span", { class: "sw", style: { background: binVar(i, false), border: i === 0 ? "1px solid var(--border)" : "none" } }), t)));
+  const tb = h("table", { class: "data" }, h("thead", {}, h("tr", {}, h("th", { text: "City" }), MONTHS.map((m) => h("th", { text: m })), h("th", { text: "Days/yr" }))),
+    h("tbody", {}, locs.map((l) => h("tr", {}, h("td", { text: l.name }), MONTHS.map((_, j) => { const f = freq(l.name, j + 1); return h("td", { text: f == null ? "–" : pct(f, 1) }); }), h("td", { text: fmt(daysPerYear(l.name)) })))));
+  const t = $("#heatTable"); t.textContent = ""; t.append(tb);
+}
+
+function renderProfile(city) {
+  $("#profTitle").textContent = `Dust intensity profile for ${city} (3D)`;
+  const th = S.fds.thresholds;
+  const rows = th.map((t) => ({ t, v: C.fdsCity(S.fds, city, t, S.fdsFlag) }));
+  // this chart spans 0-100 % of days, so it uses its own wider bins on the same colour ramp
+  const PB = [2, 10, 25, 50, 75], PB_LABELS = ["<2%", "2–10%", "10–25%", "25–50%", "50–75%", "≥75%"];
+  const pbin = (pc) => PB.filter((t) => pc >= t).length;
+  if (has3D()) Views3D.renderProfile3D($("#profHost"), city, rows, { bin: pbin });
+  const lg = $("#profLegend"); lg.textContent = "";
+  PB_LABELS.forEach((t, i) => lg.append(h("span", { class: "it" }, h("span", { class: "sw", style: { background: binVar(i, false), border: i === 0 ? "1px solid var(--border)" : "none" } }), t)));
+  const tb = h("table", { class: "data" }, h("thead", {}, h("tr", {}, h("th", { text: "DOD >" }), MONTHS.map((m) => h("th", { text: m })))),
+    h("tbody", {}, rows.map((r) => h("tr", {}, h("td", { text: r.t }), MONTHS.map((_, j) => h("td", { text: r.v && r.v[j] != null ? r.v[j].toFixed(1) + "%" : "–" }))))));
+  const t = $("#profTable"); t.textContent = ""; t.append(tb);
+}
+
+// ---------- NASA MODIS dust-storm frequency ----------
+const THR_NOTE = { "0.025": "trace dust", "0.05": "light haze", "0.1": "light dust", "0.2": "moderate dust", "0.25": "moderate dust", "0.5": "heavy dust", "0.75": "dust storm", "1": "strong dust storm", "2": "severe dust storm" };
+function tunedThr() { const m = S.model || {}; return (m.sample_tuned_to && m.sample_tuned_to.threshold) || (m.modis_match && m.modis_match.threshold); }
+function setFds(fds, origin) {
+  if (!fds || fds.type !== "MODIS_FDS" || !fds.cities) throw new Error("This isn't an fds.json made by fetch_modis_fds.py.");
+  S.fds = fds;
+  S.calibrate = !!S.model.simulated;
+  $("#pCal").checked = S.calibrate;
+  S.fdsThr = fds.thresholds.includes(tunedThr()) ? tunedThr() : fds.thresholds.includes("1") ? "1" : fds.thresholds[fds.thresholds.length - 1];
+  document.querySelectorAll(".fdsThr").forEach((sel) => {
+    sel.textContent = "";
+    for (const t of fds.thresholds) sel.append(h("option", { value: t, text: `DOD > ${t}${THR_NOTE[t] ? " · " + THR_NOTE[t] : ""}${t === tunedThr() ? (S.model.sample_tuned_to ? " (model's label)" : " (closest to model's label)") : ""}` }));
+    sel.value = S.fdsThr;
+  });
+  document.querySelectorAll(".fdsFlag").forEach((sel) => (sel.value = String(S.fdsFlag)));
+  document.body.classList.add("has-fds");
+  $("#fdsBannerText").textContent = "";
+  $("#fdsBannerText").append(h("b", { text: "NASA MODIS dust-storm frequency loaded. " }),
+    `${fds.product} (${fds.satellite || "MODIS"}, ${fds.period}, DOI ${fds.doi}). The map columns and 3D charts show NASA's satellite dust-storm frequencies${S.model.simulated ? ", and risk is calibrated to them" : ". Turn on calibration on the Predict tab to re-base the risk to a MODIS intensity level"}.${origin ? " Source: " + origin + "." : ""}`);
+  $("#fdsMsg").textContent = `Loaded ${fds.product}, ${fds.thresholds.length} intensity levels, ${Object.keys(fds.cities).length} cities.`;
+  rerender();
+}
+function fdsControls() {
+  document.querySelectorAll(".fdsThr").forEach((sel) => sel.addEventListener("change", () => { S.fdsThr = sel.value; document.querySelectorAll(".fdsThr").forEach((o) => (o.value = S.fdsThr)); rerender(); }));
+  document.querySelectorAll(".fdsFlag").forEach((sel) => sel.addEventListener("change", () => { S.fdsFlag = +sel.value; document.querySelectorAll(".fdsFlag").forEach((o) => (o.value = String(S.fdsFlag))); rerender(); }));
+  $("#pCal").addEventListener("change", (e) => { S.calibrate = e.target.checked; rerender(); });
+  $("#mapLayer").addEventListener("change", (e) => { S.mapLayer = e.target.checked; if (has3D()) map3d.setOverlay(S.fds && S.mapLayer ? C.fdsGrid(S.fds, S.fdsThr) : null, monthOf(S.date)); });
+  $("#fdsIn").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try { setFds(parseFdsText(await f.text()), f.name); }
+    catch (err) { $("#fdsMsg").textContent = err.message; }
+  });
+}
+function parseFdsText(text) {
+  let t = text.trim();
+  if (t.startsWith("window.DUST_FDS")) t = t.slice(t.indexOf("=") + 1).replace(/;\s*$/, "");
+  return JSON.parse(t);
+}
+function renderModisCompare() {
+  if (!S.fds) return;
+  const tt = tunedThr();
+  $("#cmpModisNote").textContent = tt
+    ? `The training sample's dust seasons were tuned to NASA's DOD > ${tt} frequencies, city by city and month by month, so at that level they match by design. Pick another intensity to see how often weaker or stronger dust occurs; with calibration on, the risk is re-based to that intensity.`
+    : `Two independent NASA records: dust-storm days in the training data (NASA POWER, AOD ≥ 1, ${S.model.years ? S.model.years.join("–") : ""}) against ${freqSource()}. "Seasonal match" shows how well they agree on when each city's dust season peaks. With calibration on, the model's risk is re-based to MODIS's frequency at the chosen intensity.`;
+  const rows = S.model.locations.map((l) => {
+    const samp = MONTHS.map((_, j) => clim(l.name, j + 1).dust_freq);
+    const mod = MONTHS.map((_, j) => modisFreq(l.name, j + 1));
+    const ok = mod.every((v) => v != null);
+    const sDays = samp.reduce((a, v, j) => a + v * DAYS_IN_MONTH[j], 0);
+    const mDays = ok ? mod.reduce((a, v, j) => a + v * DAYS_IN_MONTH[j], 0) : NaN;
+    const peak = (arr) => MONTHS[arr.indexOf(Math.max(...arr))];
+    let r = NaN;
+    if (ok) {
+      const ma = samp.reduce((a, b) => a + b, 0) / 12, mb = mod.reduce((a, b) => a + b, 0) / 12;
+      let sab = 0, saa = 0, sbb = 0;
+      for (let j = 0; j < 12; j++) { sab += (samp[j] - ma) * (mod[j] - mb); saa += (samp[j] - ma) ** 2; sbb += (mod[j] - mb) ** 2; }
+      r = saa && sbb ? sab / Math.sqrt(saa * sbb) : NaN;
+    }
+    return { name: l.name, sDays, mDays, sPeak: peak(samp), mPeak: ok ? peak(mod) : "–", r };
+  });
+  const tb = h("table", { class: "data" },
+    h("thead", {}, h("tr", {}, ["City", S.model.simulated ? "Sample: dust days/yr" : "NASA POWER: AOD ≥ 1 days/yr", `MODIS: days/yr (DOD > ${S.fdsThr})`, S.model.simulated ? "Sample peak" : "POWER peak", "MODIS peak", "Seasonal match (r)"].map((t) => h("th", { text: t })))),
+    h("tbody", {}, rows.map((r) => h("tr", {}, h("td", { text: r.name }), h("td", { text: fmt(r.sDays) }), h("td", { text: fmt(r.mDays) }), h("td", { text: r.sPeak }), h("td", { text: r.mPeak }), h("td", { text: Number.isNaN(r.r) ? "–" : r.r.toFixed(2) })))));
+  const c = $("#cmpModis"); c.textContent = ""; c.append(tb);
+}
+
+// ---------- MODEL ----------
+function renderModel() {
+  renderModisCompare();
+  const M = S.model.metrics, gb = M.gradient_boosting, sp = S.model.split;
+  const fitTxt = typeof sp.valid === "number" ? `${sp.fit[0]}–${sp.valid} (alert threshold tuned on ${sp.valid})` : `${sp.fit[0]}–${sp.fit[1]} (alert threshold from out-of-fold predictions across those years)`;
+  $("#mSplit").textContent = `Trained on ${fitTxt}, tested on ${sp.test}, a year the final model never saw. Label: a day is a dust-storm day when ${S.model.label_rule.replace(">=", "≥")}. ${S.model.simulated ? "Scores come from the simulated sample, which is cleaner than real observations, so expect lower scores on real NASA data." : "Data: " + (S.model.data_source || "NASA POWER") + "."}`;
+  const tiles = $("#mTiles"); tiles.textContent = "";
+  const tile = (k, v, d) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: v }), h("div", { class: "d", text: d }));
+  tiles.append(
+    tile("ROC AUC", gb.roc_auc.toFixed(3), "1.0 = perfect ranking, 0.5 = chance"),
+    tile("Precision", pct(gb.precision), "of warnings were real dust storms"),
+    tile("Recall", pct(gb.recall), "of dust storms got a warning"),
+    tile("F1 score", gb.f1.toFixed(3), `at alert threshold ${pct(gb.threshold)}`),
+  );
+  $("#cmpNote").textContent = `All on the ${sp.test} test year. The wind-only rule (${M.wind_rule.rule}) shows what the extra features add.`;
+  const names = { logistic: "Logistic regression", random_forest: "Random forest", gradient_boosting: "Gradient boosting" };
+  const tb = h("table", { class: "data" },
+    h("thead", {}, h("tr", {}, ["Model", "ROC AUC", "PR AUC", "Precision", "Recall", "F1"].map((t) => h("th", { text: t })))),
+    h("tbody", {},
+      Object.keys(names).map((k) => h("tr", { class: k === "gradient_boosting" ? "best" : null }, h("td", { text: names[k] + (k === "gradient_boosting" ? " (used)" : "") }), h("td", { text: M[k].roc_auc.toFixed(3) }), h("td", { text: M[k].pr_auc.toFixed(3) }), h("td", { text: pct(M[k].precision) }), h("td", { text: pct(M[k].recall) }), h("td", { text: M[k].f1.toFixed(3) }))),
+      h("tr", {}, h("td", { text: "Wind-only rule" }), h("td", { text: "–" }), h("td", { text: "–" }), h("td", { text: pct(M.wind_rule.precision) }), h("td", { text: pct(M.wind_rule.recall) }), h("td", { text: M.wind_rule.f1.toFixed(3) }))));
+  const ct = $("#cmpTable"); ct.textContent = ""; ct.append(tb);
+  const cm = gb.confusion;
+  $("#cmNote").textContent = `${sp.test} test year, all 9 cities, ${cm.tn + cm.fp + cm.fn + cm.tp} city-days.`;
+  const g = $("#cmGrid"); g.textContent = "";
+  g.append(h("div", { class: "h" }), h("div", { class: "h", text: "Model: dust storm" }), h("div", { class: "h", text: "Model: no dust storm" }),
+    h("div", { class: "h", style: { textAlign: "right" }, text: "Actual: dust storm" }), h("div", { class: "c hit" }, h("b", { text: cm.tp }), "caught"), h("div", { class: "c" }, h("b", { text: cm.fn }), "missed"),
+    h("div", { class: "h", style: { textAlign: "right" }, text: "Actual: none" }), h("div", { class: "c" }, h("b", { text: cm.fp }), "false alarms"), h("div", { class: "c hit" }, h("b", { text: cm.tn.toLocaleString() }), "correct all-clear"));
+  const imp = S.model.importance.filter((r) => !["DOY_SIN", "DOY_COS"].includes(r.feature));
+  const season = S.model.importance.filter((r) => ["DOY_SIN", "DOY_COS"].includes(r.feature)).reduce((a, r) => a + r.perm_auc_drop, 0);
+  const rows = imp.map((r) => ({ label: r.label, value: r.perm_auc_drop })).concat([{ label: "Season (day of year)", value: season }])
+    .sort((a, b) => b.value - a.value).map((r) => Object.assign(r, { color: "var(--series-prob)", tip: "drop in test ROC AUC" }));
+  if (!(has3D() && Views3D.renderImportance3D($("#impHost"), rows))) hBars($("#impHost"), rows, { max: Math.max(...rows.map((r) => r.value)), labelW: 200, fmt: (v) => v.toFixed(3), title: "Permutation importance" });
+  const it = $("#impTable"); it.textContent = "";
+  it.append(h("table", { class: "data" }, h("thead", {}, h("tr", {}, h("th", { text: "Feature" }), h("th", { text: "AUC drop" }), h("th", { text: "Tree split share" }))),
+    h("tbody", {}, S.model.importance.map((r) => h("tr", {}, h("td", { text: r.label }), h("td", { text: r.perm_auc_drop.toFixed(4) }), h("td", { text: pct(r.gini, 1) }))))));
+  $("#rocNote").textContent = `Each point trades catching more dust storms (up) against more false alarms (right). Area under the curve: ${gb.roc_auc.toFixed(3)}.`;
+  const roc = S.model.roc;
+  lineChart($("#rocHost"), {
+    x: roc.fpr, xMin: 0, xMax: 1, yMin: 0, yMax: 1, height: 240, title: "ROC curve",
+    series: [{ name: "true positive rate", color: "var(--series-prob)", values: roc.tpr, fmt: (v) => pct(v) }],
+    xTicks: [0, 0.25, 0.5, 0.75, 1].map((v) => ({ v, label: v === 0 ? "0% false alarms" : pct(v), anchor: v === 0 ? "start" : v === 1 ? "end" : "middle" })),
+    yFmt: (v) => pct(v), xFormat: (i) => `False positive rate ${pct(roc.fpr[i], 1)}`,
+  });
+  const how = $("#howItWorks"); how.textContent = "";
+  how.append(
+    h("p", {}, `Data: ${S.model.data_source || "NASA POWER daily point data"}, one row per city per day${S.model.years ? ", " + S.model.years[0] + "–" + S.model.years[1] : ""}. The dust label is daily aerosol optical depth at 550 nm (`, h("code", { text: "AOD_55" }), ") ≥ 1. Today's AOD isn't an input, because it's the dust itself, but yesterday's is: it's known before the forecast day, and dust tends to linger or drift in."),
+    h("p", {}, "Inputs (all available from a weather forecast):"),
+    h("ul", { class: "tight" },
+      ["Max and mean 10 m wind (WS10M_MAX, WS10M) and yesterday's max wind, since dust lingers and drifts in from upwind",
+        "Wind direction (WD10M) as a north-westerly component, for Shamal winds",
+        "Max temperature (T2M_MAX) and relative humidity (RH2M)",
+        "Pressure change since yesterday (from PS), which signals a passing front",
+        "Rain over the last 3 days (PRECTOTCORR) and surface soil wetness (GWETTOP): wet ground needs much stronger wind to lift dust",
+        "Yesterday's haze (the previous day's AOD_55): dust already in the air, including dust carried in from Iraq, Syria or the Rub' al Khali",
+        "Season (day of year) and the city's latitude/longitude"].map((t) => h("li", { text: t }))),
+    h("p", {}, "Model: gradient-boosted decision trees (250 trees, depth 3), compared with logistic regression, a random forest and a wind-only rule. The split is by time, so the test year is never seen during training. The alert threshold maximises F1 on out-of-fold predictions across the training years (3 folds of whole years)."),
+    S.model.sample_tuned_to ? h("p", {}, `Dust climate: NASA MODIS Aqua Deep Blue dust-storm frequency (${S.model.sample_tuned_to.product}, ${S.model.sample_tuned_to.period}, DOI ${S.model.sample_tuned_to.doi}). The training sample's dust days were scaled month by month to match it at DOD > ${S.model.sample_tuned_to.threshold}, the level that corresponds to total AOD ≥ 1 once about 0.25 of non-dust haze is allowed for. With calibration on, predictions for another intensity level are re-based to NASA's frequency at that level.`) : null,
+    h("p", {}, "Use it as a decision aid, not an official warning. For real alerts, follow the National Center for Meteorology (NCM)."));
+}
+
+// ---------- YOUR DATA ----------
+const API_PARAMS = ["T2M", "T2M_MAX", "T2M_MIN", "RH2M", "QV2M", "WS10M", "WS10M_MAX", "WD10M", "PS", "PRECTOTCORR", "GWETTOP", "ALLSKY_SFC_SW_DWN", "AOD_55"];
+function apiUrl() {
+  const l = locByName($("#uCity").value);
+  const a = ($("#uStart").value || "2024-01-01").replace(/-/g, ""), b = ($("#uEnd").value || "2024-12-31").replace(/-/g, "");
+  return `https://power.larc.nasa.gov/api/temporal/daily/point?parameters=${API_PARAMS.join(",")}&community=RE&longitude=${l.lon}&latitude=${l.lat}&start=${a}&end=${b}&format=CSV&time-standard=UTC`;
+}
+function updateApi() { const u = apiUrl(); $("#apiUrl").textContent = u; $("#apiOpen").href = u; }
+function initYourData() {
+  const c = $("#uCity");
+  for (const l of S.model.locations) c.append(h("option", { value: l.name, text: l.name }));
+  c.value = S.city;
+  ["#uCity", "#uStart", "#uEnd"].forEach((id) => $(id).addEventListener("change", updateApi));
+  updateApi();
+  $("#apiCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(apiUrl()); $("#copyMsg").textContent = "Copied"; }
+    catch (e) { $("#copyMsg").textContent = "Couldn't copy. Select the link above and copy it."; }
+  });
+  const fi = $("#fileIn"), drop = $("#drop");
+  fi.addEventListener("change", () => loadFiles([...fi.files]));
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => loadFiles([...e.dataTransfer.files]));
+  $("#uLoc").addEventListener("change", renderUpload);
+  $("#retrainBtn").addEventListener("click", retrain);
+}
+async function loadFiles(files) {
+  const msg = $("#loadMsg"); msg.textContent = "";
+  if (!files.length) return;
+  const all = [], notes = [];
+  for (const f of files) {
+    try {
+      const text = await f.text();
+      if (/^\s*(window\.DUST_FDS|\{\s*"type"\s*:\s*"MODIS_FDS")/.test(text)) {
+        setFds(parseFdsText(text), f.name);
+        notes.push(h("div", { class: "ok", text: `${f.name}: NASA MODIS dust-storm frequency loaded.` }));
+        continue;
+      }
+      const r = C.parsePowerFile(text, f.name);
+      const missing = C.REQUIRED.filter((p) => !r.params.includes(p));
+      if (!r.params.includes("PRECTOTCORR") && !r.params.includes("PRECTOT")) missing.push("PRECTOTCORR");
+      if (missing.length) { notes.push(h("div", { class: "err", text: `${f.name}: missing ${missing.join(", ")}. Re-download with these parameters.` })); continue; }
+      if (r.rows.some((x) => Number.isNaN(x.LAT) || Number.isNaN(x.LON))) { notes.push(h("div", { class: "err", text: `${f.name}: couldn't find latitude/longitude in the file.` })); continue; }
+      all.push(...r.rows);
+      const locs = new Set(r.rows.map((x) => x.LOCATION));
+      notes.push(h("div", { class: "ok" }, h("b", { style: { color: "var(--text-primary)" }, text: f.name }), ` · ${r.format} · ${r.rows.length.toLocaleString()} days · ${locs.size} location${locs.size > 1 ? "s" : ""} · ${r.rows[0].DATE} to ${r.rows[r.rows.length - 1].DATE}${r.params.includes("AOD_55") ? " · has AOD_55" : " · no AOD_55, so it can be scored but not evaluated"}`));
+    } catch (e) {
+      notes.push(h("div", { class: "err", text: `${f.name}: ${e.message}` }));
+    }
+  }
+  msg.append(...notes);
+  if (!all.length) return;
+  const thr = Number($("#aodThr").value) || S.model.aod_threshold;
+  const engineered = C.engineer(all, thr);
+  // files without AOD_55: use a typical value for yesterday's haze so the days can still be scored
+  const noAod = !all.some((r) => r.AOD_55 != null && !Number.isNaN(r.AOD_55));
+  if (noAod) { for (const r of engineered) r.AOD_LAG1 = S.model.aod_typical || 0.37; msg.append(h("div", { class: "ok", text: `No AOD_55 in your file, so yesterday's haze is set to a typical ${S.model.aod_typical || 0.37} for every day. Scores will be less sharp.` })); }
+  const rows = engineered.filter((r) => S.model.features.every((k) => k === "WD_NW" || k.startsWith("DOY") || !Number.isNaN(r[k])) && !Number.isNaN(r.WD10M) && !Number.isNaN(r.T2M_MAX));
+  S.upload = { raw: all, rows };
+  const sel = $("#uLoc"); sel.textContent = "";
+  const locNames = [...new Set(rows.map((r) => r.LOCATION))];
+  for (const n of locNames) { const r0 = rows.find((r) => r.LOCATION === n); sel.append(h("option", { value: n, text: `${n} (${r0.LAT}, ${r0.LON})` })); }
+  $("#uResults").classList.remove("hidden");
+  renderUpload();
+}
+function scoreRows(rows) {
+  const { m } = activeModelForUpload();
+  return rows.map((r) => C.predict(m, C.featureVector(C.rowToInputs(r), S.model.features)));
+}
+function activeModelForUpload() { return activeModel(); }
+function renderUpload() {
+  if (!S.upload) return;
+  const loc = $("#uLoc").value;
+  const rows = S.upload.rows.filter((r) => r.LOCATION === loc);
+  const p = scoreRows(rows);
+  const { thr, name } = activeModel();
+  const hasAod = rows.some((r) => r.DUST_STORM != null);
+  const dates = rows.map((r) => r.DATE);
+  const x = dates.map((_, i) => i);
+  const multiYear = dates.length > 400;
+  const xt = multiYear ? dates.map((d, i) => (i === 0 || d.slice(0, 4) !== dates[i - 1].slice(0, 4) ? { v: i, label: d.slice(0, 4), anchor: i === 0 ? "start" : "middle" } : null)).filter(Boolean) : yearTicks(dates);
+  const tiles = $("#uTiles"); tiles.textContent = "";
+  const tile = (k, v, d) => h("div", { class: "tile" }, h("div", { class: "k", text: k }), h("div", { class: "v", text: v }), h("div", { class: "d", text: d }));
+  const warn = p.filter((v) => v >= thr).length;
+  tiles.append(tile("Days scored", rows.length.toLocaleString(), `${dates[0]} to ${dates[dates.length - 1]}`), tile("Dust warnings", String(warn), `days at or above ${pct(thr)} · ${name}`));
+  const obs = rows.map((r) => r.DUST_STORM);
+  if (hasAod) {
+    const mt = C.metricsAt(obs, p, thr);
+    const a = C.auc(obs, p);
+    tiles.append(tile("Observed dust-storm days", String(mt.positives), `AOD ≥ ${Number($("#aodThr").value) || 1}`),
+      tile("Model accuracy on your data", Number.isNaN(a) ? "–" : `AUC ${a.toFixed(3)}`, `caught ${mt.tp} of ${mt.positives} · ${mt.fp} false alarms`));
+  }
+  $("#uProbNote").textContent = `${name}. The line marks the alert threshold (${pct(thr)}).`;
+  const lg = $("#uProbLegend"); lg.textContent = "";
+  lg.append(h("span", { class: "it" }, h("span", { class: "key-line", style: { background: "var(--series-prob)" } }), "Model probability"));
+  if (hasAod) lg.append(h("span", { class: "it" }, h("span", { class: "key-dot", style: { background: "var(--series-aod)" } }), "Observed dust-storm day"));
+  const ps = { name: "Probability", color: "var(--series-prob)", values: p, fmt: (v) => pct(v) };
+  lineChart($("#uProbHost"), {
+    x, xTicks: xt, yMin: 0, yMax: 1, series: [ps], title: "Probability for uploaded data",
+    markers: hasAod ? { color: "var(--series-aod)", idx: obs.map((v, i) => (v ? i : -1)).filter((i) => i >= 0), on: ps } : null,
+    refLines: [{ y: thr, label: `Alert threshold (${pct(thr)})` }], yFmt: (v) => pct(v), xFormat: (i) => fmtDate(dates[i]),
+    extra: (i) => [{ value: `${fmt(rows[i].WS10M_MAX)} m/s`, label: "max wind" }].concat(hasAod ? [{ value: fmt(rows[i].AOD_55, 2), label: "AOD" }] : []),
+  });
+  $("#uAodCard").classList.toggle("hidden", !hasAod);
+  if (hasAod) {
+    const t = Number($("#aodThr").value) || 1;
+    lineChart($("#uAodHost"), { x, xTicks: xt, series: [{ name: "AOD", color: "var(--series-aod)", values: rows.map((r) => r.AOD_55), fmt: (v) => v.toFixed(2) }], refLines: [{ y: t, label: `Dust threshold (${t})` }], yFmt: (v) => v.toFixed(1), xFormat: (i) => fmtDate(dates[i]), title: "AOD in uploaded data" });
+  }
+  const top = rows.map((r, i) => ({ r, p: p[i] })).sort((a, b) => b.p - a.p).slice(0, 12);
+  const head = ["Date", "Risk", "Max wind", "RH", "Soil wet."].concat(hasAod ? ["AOD"] : []);
+  const tb = h("table", { class: "data" }, h("thead", {}, h("tr", {}, head.map((t) => h("th", { text: t })))),
+    h("tbody", {}, top.map(({ r, p: pp }) => h("tr", {}, h("td", { text: fmtDate(r.DATE) }), h("td", { text: pct(pp) }), h("td", { text: `${fmt(r.WS10M_MAX)} m/s` }), h("td", { text: `${fmt(r.RH2M, 0)}%` }), h("td", { text: fmt(r.GWETTOP, 2) }), hasAod ? h("td", { text: fmt(r.AOD_55, 2) }) : null))));
+  const tt = $("#uTop"); tt.textContent = ""; tt.append(tb);
+  $("#retrainBtn").disabled = !S.upload.rows.some((r) => r.DUST_STORM != null);
+  if ($("#retrainBtn").disabled) $("#retrainMsg").textContent = "Retraining needs AOD_55 in your file for the labels.";
+}
+function retrain() {
+  const thrA = Number($("#aodThr").value);
+  if (!(thrA > 0)) { $("#retrainMsg").textContent = "Enter a positive AOD threshold, for example 1.0."; return; }
+  const rows = C.engineer(S.upload.raw, thrA).filter((r) => r.DUST_STORM != null && S.model.features.every((k) => k === "WD_NW" || k.startsWith("DOY") || !Number.isNaN(r[k])) && !Number.isNaN(r.WD10M));
+  S.upload.rows = rows;
+  rows.sort((a, b) => (a.DATE < b.DATE ? -1 : a.DATE > b.DATE ? 1 : 0));
+  const X = rows.map((r) => C.featureVector(C.rowToInputs(r), S.model.features)), y = rows.map((r) => r.DUST_STORM);
+  // Hold out every 5th two-week block (20% of days spread over all seasons; blocks keep neighbouring days together)
+  const t0 = Date.parse(rows[0].DATE);
+  const isTest = rows.map((r) => Math.floor((Date.parse(r.DATE) - t0) / (14 * 86400000)) % 5 === 4);
+  const Xtr = X.filter((_, i) => !isTest[i]), ytr = y.filter((_, i) => !isTest[i]);
+  const Xte = X.filter((_, i) => isTest[i]), yTe = y.filter((_, i) => isTest[i]);
+  const posTr = ytr.reduce((a, b) => a + b, 0), posTe = yTe.reduce((a, b) => a + b, 0);
+  if (X.length < 100 || posTr < 5 || posTe < 1) { $("#retrainMsg").textContent = `Not enough dust-storm days to train (${posTr} in the training part, ${posTe} in the test part). Load more days, more cities, or lower the AOD threshold.`; return; }
+  $("#retrainMsg").textContent = "Training…";
+  $("#retrainBtn").disabled = true;
+  setTimeout(() => {
+    const model = C.trainLogistic(Xtr, ytr);
+    const pTr = Xtr.map((x) => C.predict(model, x));
+    const thr = C.bestThreshold(ytr, pTr);
+    const pTe = Xte.map((x) => C.predict(model, x));
+    const pB = Xte.map((x) => C.predict(S.model.models.gradient_boosting, x));
+    const mNew = C.metricsAt(yTe, pTe, thr), mOld = C.metricsAt(yTe, pB, S.model.metrics.gradient_boosting.threshold);
+    S.custom = { model, thr };
+    S.modelKey = "retrained";
+    fillModelSelect();
+    $("#retrainBtn").disabled = false;
+    $("#retrainMsg").textContent = `Trained on ${Xtr.length.toLocaleString()} days and tested on ${Xte.length.toLocaleString()} held-out days (every 5th fortnight, ${posTe} dust-storm days). The retrained model is now active across the app. You can switch back on the Predict tab.`;
+    const out = $("#retrainOut"); out.textContent = "";
+    out.append(h("table", { class: "data" },
+      h("thead", {}, h("tr", {}, ["On your test days", "ROC AUC", "Precision", "Recall", "F1"].map((t) => h("th", { text: t })))),
+      h("tbody", {},
+        h("tr", { class: "best" }, h("td", { text: "Retrained logistic" }), h("td", { text: fmt(C.auc(yTe, pTe), 3) }), h("td", { text: pct(mNew.precision) }), h("td", { text: pct(mNew.recall) }), h("td", { text: mNew.f1.toFixed(3) })),
+        h("tr", {}, h("td", { text: "Bundled gradient boosting" }), h("td", { text: fmt(C.auc(yTe, pB), 3) }), h("td", { text: pct(mOld.precision) }), h("td", { text: pct(mOld.recall) }), h("td", { text: mOld.f1.toFixed(3) })))));
+    renderUpload(); updatePrediction();
+  }, 30);
+}
+
+// ---------- routing ----------
+const VIEWS = ["predict", "explore", "model", "your-data"];
+function currentView() { const v = location.hash.replace("#", ""); return VIEWS.includes(v) ? v : "predict"; }
+function route() {
+  const v = currentView();
+  VIEWS.forEach((k) => $("#view-" + k).classList.toggle("on", k === v));
+  document.querySelectorAll("nav.tabs a").forEach((a) => (a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  rerender();
+}
+function rerender() {
+  if (!S.model) return;
+  const v = currentView();
+  if (v === "predict") { renderMap(); updatePrediction(); }
+  if (v === "explore") renderExplore();
+  if (v === "model") renderModel();
+  if (v === "your-data") renderUpload();
+}
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(rerender, 150); });
+window.addEventListener("hashchange", route);
+
+// ---------- boot ----------
+(async function boot() {
+  try {
+    // Prefer the data/*.js copies (they work from file://); fall back to fetching the JSON over http(s).
+    const load = (global, url) => window[global] ? Promise.resolve(window[global])
+      : fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return r.json(); });
+    const [m, sr, tr] = await Promise.all([load("DUST_MODEL", "data/model.json"), load("DUST_SERIES", "data/series.json"), load("DUST_TERRAIN", "data/terrain.json").catch(() => null)]);
+    S.model = m; S.series = sr; S.terrain = tr;
+  } catch (e) {
+    const local = location.protocol === "file:";
+    document.querySelector(".wrap").append(h("p", { class: "err", text: local
+      ? "Couldn't load the data files. Keep index.html next to its data folder (data/model.js, data/series.js), or run a local server: cd site && python -m http.server 8000, then open http://localhost:8000"
+      : "Couldn't load the model files: " + e.message }));
+    return;
+  }
+  $("#simBanner").classList.toggle("hidden", !S.model.simulated);
+  if (S.model.simulated && S.model.sample_tuned_to) {
+    const t = S.model.sample_tuned_to;
+    const sb = $("#simBanner > div"); sb.textContent = "";
+    sb.append(h("b", { text: "Weather sample is simulated; dust seasons are real. " }),
+      `The daily weather the model trains on is simulated in NASA POWER format, but each city's month-by-month dust-storm frequency is tuned to NASA MODIS observations (${t.product}, ${t.period}, DOD > ${t.threshold}, quality flag ${t.flag}). To train on real daily weather, load NASA POWER files on the `,
+      h("a", { href: "#your-data" }, "Your NASA data"), " tab.");
+  }
+  window.DustApp = { S, C, clim, probFor, locByName, monthOf, typicalInputs, activeModel, setCity, makeTip, pct, fmt, fmtDate, MONTHS, MONTHS_LONG, bin, binVar, BIN_LABELS, freq, freqSource, daysPerYear };
+  $("#fdsBannerText").textContent = "";
+  $("#fdsBannerText").append(h("b", { text: "New: NASA MODIS dust-storm frequency. " }), "Add NASA's 2003–2022 satellite dust-storm climatology to calibrate the risk to real observations. See the ", h("a", { href: "#your-data" }, "Your NASA data"), " tab.");
+  try { if (S.terrain && window.Views3D) map3d = new Views3D.Map3D($("#map3dHost"), S.terrain); } catch (e) { console.warn("3D map unavailable", e); map3d = null; }
+  const sl = $("#surfLegend");
+  C.RISK_LEVELS.forEach((lv) => sl.append(h("span", { class: "it" }, ICONS[lv.key](RISK_COLOR[lv.key]), `${lv.label} (${Math.round(lv.min * 100)}%+)`)));
+  initPredict(); initExplore(); initYourData(); fdsControls();
+  syncSliders();
+  if (window.DUST_FDS) { try { setFds(window.DUST_FDS, "data/fds.js"); } catch (e) { console.warn(e); } }
+  $("#foot").textContent = `Model trained on ${S.model.source_csv}${S.model.sample_tuned_to ? " (dust seasons tuned to NASA MODIS " + S.model.sample_tuned_to.product + ")" : ""}: ${S.model.data_source || "NASA POWER format"}. Source: NASA Langley POWER project (power.larc.nasa.gov). Dust-storm climatology: Ginoux, P. (2025), MYDFDS_CLM_GLB_L3 v1, NASA GES DISC, doi:10.5067/0U8YH42HD3QK. Not an official forecast. For official warnings, follow Saudi Arabia's National Center for Meteorology.`;
+  route();
+})();
+})();
+</script>
+</body>
+</html>
